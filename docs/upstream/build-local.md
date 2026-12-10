@@ -47,9 +47,13 @@ that you built:
 GITHUB_TOKEN=$(gh auth token) tools/build_local.sh mycore --publish
 ```
 
+The key is computed from the committed files, the build reads the working tree. `--publish` therefore refuses while a file under the
+key's paths (`python3 ci/keys.py specs mycore`) is changed or untracked, and names the files; a plain build runs dirty but prints that its
+key does not describe the bitstream.
+
 `ci/bits.py publish` checks that the entry is the key of the commit you have checked out and that timing is met. Then it makes the
-release `<prefix>bit-mycore-<key>` with the bitstream, the reports, the log, `key` and `SHA256SUMS`. Push that commit. The run finds the
-entry and packs the `.cor`.
+release `<prefix>bit-mycore-<key>` with the bitstream, the reports, the log, `key` and `SHA256SUMS`. Push the commit first, then publish: the
+release points at that commit, and GitHub has to know it. The next run finds the entry by its key and packs the `.cor`.
 
 The key is the normalised content of the files the gateware reads (`ci/keys.py`): comments and documentation do not move it. A push
 that changes only comments, the app or `core.toml`'s version needs no new bitstream.

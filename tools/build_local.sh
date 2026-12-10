@@ -26,6 +26,20 @@ while [ $# -gt 0 ]; do
 done
 # shellcheck source=../ci/images.env
 source ci/images.env
+# The key (ci/keys.py) is computed from the git index, the bitstream is built from the working tree: they describe the same bitstream only when
+# no file under the key's paths differs. --publish refuses a dirty tree; a plain build runs and says its key does not describe the tree.
+dirty=""
+if [ -z "$bit" ]; then
+  keyspecs=(); while IFS= read -r l; do keyspecs+=("$l"); done < <(python3 -I ci/keys.py specs "$id")
+  dirty="$(git status --porcelain --untracked-files=all -- "${keyspecs[@]}")"
+  if [ -n "$dirty" ]; then
+    if [ "$publish" = 1 ]; then
+      printf 'build_local: --publish refused: the key is computed from the committed files, the build reads the working tree, and these files differ:\n%s\ncommit or discard them first\n' "$dirty" >&2
+      exit 1
+    fi
+    printf 'build_local: WARNING: these files under the key differ from the commit, so the entry key below does NOT describe this bitstream (no --publish possible):\n%s\n' "$dirty" >&2
+  fi
+fi
 inbuild() {
   if python3 -I ci/code_hash.py check > /dev/null 2>&1; then "$@"
   else docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e GITHUB_TOKEN -e GITHUB_REPOSITORY -v "$ROOT:$ROOT" -w "$ROOT" "$BUILD_IMAGE" "$@"; fi

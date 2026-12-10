@@ -2,7 +2,7 @@
 # One flat table, read by tools/trx64cfg.py core(): the build (tools/build_core.sh), the key (ci/keys.py), the pack (tools/pack_core.sh).
 id           = "example"
 name         = "Example"                 # the .cor manifest's name; app/desc.toml [core] name is the same text
-short        = "EXAMPLE"
+short        = "EXMP"
 version      = "0.1.0"
 experimental = true                      # until the board test of T279.1 S6
 # the blocks the gateware reads (each blocks/<name>/, staged by tools/build_core.sh): a change in another block does not move this core's key

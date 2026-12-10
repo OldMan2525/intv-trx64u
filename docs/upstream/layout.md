@@ -44,7 +44,7 @@ wrong type.
 
 ## `core.toml`
 
-One flat table per core: `id`, `name`, `short`, `version`, `experimental`, `blocks`, `features`, `defs`, `rtl`, `icon`, and
+One flat table per core: `id`, `name`, `short` (1 to 4 letters, digits, `+`, `/` or `.`: the `.cor`'s short name), `version`, `experimental`, `blocks`, `features`, `defs`, `rtl`, `icon`, and
 `layer2_extra` when an override of the host top adds ports. `blocks` names the folders of `blocks/` the gateware reads. A change in
 another block does not move the core's bitstream key.
 

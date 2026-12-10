@@ -74,7 +74,7 @@ def main(argv):
                                                      ("ID(32'h504D5845)", "ID(%s)" % idhex), ('// ID "EXMP"', '// ID "%s"' % four)])
     sub_file(os.path.join(dst, "core.toml"), [('id           = "example"', 'id           = "%s"' % cid),
                                               ('name         = "Example"', 'name         = "%s"' % name),
-                                              ('short        = "EXAMPLE"', 'short        = "%s"' % cid.upper()[:12])])
+                                              ('short        = "EXMP"', 'short        = "%s"' % four)])
     sub_file(os.path.join(dst, "app", "desc.toml"), [('id = "EXMP"', 'id = "%s"' % four), ('name = "Example"', 'name = "%s"' % name),
                                                      ('title = "Example core"', 'title = "%s"' % name),
                                                      ('short_title = "EXAMPLE"', 'short_title = "%s"' % cid.upper()[:12]),

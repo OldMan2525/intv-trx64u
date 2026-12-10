@@ -101,12 +101,13 @@ def main(argv):
     sub_file(os.path.join(dst, "app", "desc.toml"), [('hooks = "example"', 'hooks = "%s"' % cid), ('op = "example.save"', 'op = "%s.save"' % cid),
                                                      ("the library example (lib/example.cc)", "the library %s (lib/%s.cc)" % (cid, cid))])
     # comments that name the module, the folder or the ID of the example
-    for rel in ("app/gateware.toml", "app/ue2emu.toml", "layer2_%s.v" % cid, "app/sdk.toml", "app/desc.toml", "app/lib/%s.cc" % cid):
+    for rel in ("core.toml", "app/gateware.toml", "app/ue2emu.toml", "layer2_%s.v" % cid, "app/sdk.toml", "app/desc.toml", "app/lib/%s.cc" % cid):
         pth = os.path.join(dst, rel)
         s = open(pth, encoding="utf-8").read()
         for old, new in (("cores/example/layer2_example.v", "cores/%s/layer2_%s.v" % (cid, cid)), ("layer2_example.v", "layer2_%s.v" % cid),
                          ("check example", "check %s" % cid), ('ID "EXMP"', 'ID "%s"' % four), ("504D5845", idhex[4:]),
-                         ("example_register", "%s_register" % cid), ("cores/example/ beside", "cores/%s/ beside" % cid),
+                         ("example_register", "%s_register" % cid), ("cores/example/", "cores/%s/" % cid),
+                         ("(the example: ", "(this core: "), ("The example core of TRX64U-MC-CoreExample", "The %s core, made from the example core of TRX64U-MC-CoreExample" % name),
                          ("The code of the example core", "The code of the %s core" % name), ("The example core", "The %s core" % name), ("of the example core", "of the %s core" % name)):
             s = s.replace(old, new)
         open(pth, "w", encoding="utf-8").write(s)

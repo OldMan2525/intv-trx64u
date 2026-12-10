@@ -13,16 +13,11 @@ builds the bitstream, the app and `build/example/example.cor`, and prints WNS, t
 (with `GITHUB_TOKEN`) also publishes the bitstream under its key, so the pipeline finds it. Details:
 [docs/upstream/build-local.md](docs/upstream/build-local.md).
 
-On macOS (arm64) without docker run only the lint (`ci/lint.sh tree`, `ci/lint.sh core:example`) and `tools/sdk_pin.py --fetch`; the app link
-needs a RISC-V GCC with newlib or docker, Vivado needs Linux x86-64 ([docs/upstream/build-local.md](docs/upstream/build-local.md#what-runs-on-which-machine)).
-
 ## In the pipeline
 
 Every push runs lint, the app, the `.cor` and the emulator round ([docs/upstream/pipeline.md](docs/upstream/pipeline.md)). This
 repository's Vivado host is `none` (`trx64.toml`): its bitstream entries are built and published by hand with `tools/build_local.sh
 --publish`.
-
-The pipeline runs on GitHub only ([docs/upstream/fork.md](docs/upstream/fork.md)).
 
 ## Without Vivado
 

@@ -13,14 +13,10 @@ started by the host menu and returning to it ([ADR-0065 of MultiCore](https://gi
 
 ## Fork it and make it your core
 
-The pipeline, the bitstream entries and the pre-releases are GitHub-only (GitHub Actions and GitHub releases); no other host is supported
-([docs/upstream/fork.md](docs/upstream/fork.md)). On macOS (arm64) the lint and the SDK fetch run without docker; the app link needs a
-RISC-V GCC with newlib or docker, Vivado needs Linux x86-64 ([what runs where](docs/upstream/build-local.md#what-runs-on-which-machine)).
-
-1. Fork this repository on GitHub (keep the name or not). Without a fork (a local clone, or a copy repository): [docs/upstream/fork.md](docs/upstream/fork.md).
+1. Fork this repository on GitHub (keep the name or not).
 2. `python3 tools/new_core.py mycore --name "My Core"`: copies `cores/example` to `cores/mycore`, renames it, writes `trx64.toml`
-   (`cores = ["mycore"]`; a second run adds a second core to the list) and renders `README.md`, `BUILD.md`, `CONTRIBUTING.md`, `PROVENANCE.md` and `LICENSING.md` for your core.
-3. Commit and push. The pipeline lints, builds the app, and packs `mycore.cor` with the bitstream of the key of your gateware (a hash of the files your gateware reads; a renamed core has its own key, [fork.md](docs/upstream/fork.md)).
+   (`cores = ["mycore"]`) and renders `README.md`, `BUILD.md`, `CONTRIBUTING.md`, `PROVENANCE.md` and `LICENSING.md` for your core.
+3. Commit and push. The pipeline lints, builds the app, and packs `mycore.cor` with the bitstream of the key of your gateware.
    A new fork has no Vivado (`trx64.toml` `[vivado] host = "none"`), so the first run is red with the message that the bitstream of
    your key is missing: build it once on your machine and publish it (`tools/build_local.sh mycore --publish`,
    [docs/upstream/build-local.md](docs/upstream/build-local.md)),
@@ -33,7 +29,7 @@ The settings of the fork on GitHub (Actions, the environment `vivado`): [docs/up
 
 ## Build
 
-On a Linux x86-64 machine (Vivado needs it) with your own `vivado-env` image (Vivado 2024.1 is not redistributable:
+On a Linux x86-64 machine with your own `vivado-env` image (Vivado 2024.1 is not redistributable:
 [docs/upstream/runner-local.md](docs/upstream/runner-local.md#the-vivado-env-image)):
 
 ```
@@ -67,7 +63,6 @@ TRX64U MultiCore is written and switched off (`trx64.toml` `[registry] publish =
 | Guide | What it covers |
 |---|---|
 | [docs/upstream/fork.md](docs/upstream/fork.md) | start a fork: `new_core.py`, the GitHub settings, the first run |
-| [docs/upstream/core-guide.md](docs/upstream/core-guide.md) | what a core is in a fork, its tree, the three jobs, the way back, a checklist (MultiCore's own guide is background) |
 | [docs/upstream/layout.md](docs/upstream/layout.md) | the tree, who owns which path, `trx64.toml`, blocks and overrides |
 | [docs/upstream/build-local.md](docs/upstream/build-local.md) | bitstream, app and `.cor` on your machine |
 | [docs/upstream/pipeline.md](docs/upstream/pipeline.md) | the pipeline's lanes and steps, what each Vivado host does |

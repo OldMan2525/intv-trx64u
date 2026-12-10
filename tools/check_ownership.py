@@ -63,6 +63,9 @@ def commit_ok(c):
 
 def changes(base, head):
     """[(status, path, old path)] of base..head; status A, M, D, R."""
+    if base:
+        mb = git("merge-base", base, head, check=False).strip()
+        base = mb or base
     rng = [base, head] if base else [git("hash-object", "-t", "tree", "/dev/null").strip(), head]
     out = git("diff", "--name-status", "-M", *rng)
     res = []
@@ -133,9 +136,14 @@ def main(argv):
         base = os.environ.get("BASE_SHA", "") if mode == "upstream" else merged_tag()
     if not commit_ok(base):
         base = ""
-    rows = changes(base, head)
-    print("ownership: %s mode (this repository %s, upstream %s), %s..%s, %d paths changed"
-          % (mode, this_repo() or "?", repo, (base or "root")[:12], head, len(rows)))
+    nobase = mode == "fork" and not base
+    rows = [] if nobase else changes(base, head)
+    if nobase:
+        print("ownership: no upstream release tag (v*) is merged into %s, so there is no base to compare against and the changed upstream "
+              "paths are not listed (pass --base <rev> to compare with a revision)" % head)
+    if not nobase:
+        print("ownership: %s mode (this repository %s, upstream %s), %s..%s, %d paths changed"
+              % (mode, this_repo() or "?", repo, (base or "root")[:12], head, len(rows)))
     if mode == "upstream":
         bad = []
         for st, p, old in rows:
@@ -165,7 +173,7 @@ def main(argv):
         print("override %s shadows %s%s%s" % (o, b, exists, moved))
     if strict and mine:
         return 1
-    print("ownership: %d upstream paths changed, %d overrides" % (len(mine), len(ov)))
+    print("ownership: %s, %d overrides" % ("upstream paths not compared" if nobase else "%d upstream paths changed" % len(mine), len(ov)))
     return 0
 
 

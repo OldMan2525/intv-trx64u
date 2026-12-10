@@ -21,7 +21,7 @@ Do not delete `cores/example/`. It is upstream's folder. A merge of an upstream 
 | Setting | Where | Why |
 |---|---|---|
 | Actions enabled | Actions tab | GitHub disables workflows in a new fork |
-| Workflow permissions: read and write | Settings, Actions, General | the pre-release and the bitstream entries are releases of the fork |
+| Workflow permissions: leave at read | Settings, Actions, General | the jobs that write (the bitstream entries, the pre-release) ask for `contents: write` themselves; no other job can write |
 | Environment `vivado` with required reviewers | Settings, Environments | a push of a person not in `[vivado] approvers` waits for this approval before Vivado runs |
 | Fork pull request workflows: require approval | Settings, Actions, General | a foreign pull request runs only GitHub's runners, never yours; approval keeps its minutes in check |
 

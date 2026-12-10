@@ -73,8 +73,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: vivado
     timeout-minutes: 5
+    env:
+      MISSING: ${{ needs.dispatch.outputs.missing }}
     steps:
-      - run: echo "approved; Vivado builds ${{ needs.dispatch.outputs.missing }}"
+      - run: echo "approved; Vivado builds $MISSING"
 
   lint:
     name: "1 Lint (${{ matrix.group }})"
@@ -365,7 +367,9 @@ jobs:
         with:
           path: ${{ runner.temp }}/bit
           key: bit-${{ fromJSON(needs.dispatch.outputs.entries)[matrix.core] }}
-      - name: 3 The bitstream entry by key
+      - name: 6 The app links (needs no bitstream)
+        run: ci/lane.sh "$CORE" app
+      - name: 3 The bitstream entry by key (red with its message when no release holds the key)
         run: ci/lane.sh "$CORE" fetch
       - name: 6, 11 The app and the .cor
         run: ci/lane.sh "$CORE" package

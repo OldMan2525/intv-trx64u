@@ -27,7 +27,7 @@ One run per ref at a time; a newer push waits for the older run.
 | vivado_local | your runner (label `[vivado] runner_label`) | Vivado for each missing key, one at a time |
 | hz_start, hz_vivado | GitHub; your rented server | a server from your snapshot, then Vivado for the missing keys |
 | bits_publish | GitHub, build image | the new entries as releases `<prefix>bit-<id>-<key>` |
-| core | GitHub, build image | per core: the entry by key, the app, the `.cor`, the artifact `deliver-<id>` |
+| core | GitHub, build image | per core: the app links first (needs no bitstream), then the entry by key (red with its message when no release holds it), the `.cor`, the artifact `deliver-<id>` |
 | emu | GitHub, emulator image | per core: the `.cor`'s app in ue2emu (identified, started, menu opened and closed) |
 | summary | GitHub | the table of results |
 
@@ -80,4 +80,4 @@ The job token (`contents: write`) makes the releases of this repository.
 
 ## Run a step by hand
 
-`ci/lane.sh <id> fetch|package|deliver|emu` runs one step of a lane on your machine (`CI_BIT_CACHE`, `CI_HANDOFF` name the folders).
+`ci/lane.sh <id> app|fetch|package|deliver|emu` runs one step of a lane on your machine (`CI_BIT_CACHE`, `CI_HANDOFF` name the folders).

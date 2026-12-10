@@ -6,6 +6,7 @@
 #     vivado    the bitstream in the Vivado image (VIVADO_IMAGE, default trx64.toml [vivado] image; VIVADO_CACHE: a lasting Vivado cache) and
 #               its entry folder $CI_VIVADO_OUT/<entry> (ENTRY: the dispatcher's entry). The local runner and the rented server run it.
 #     fetch     the entry from its release into $CI_BIT_CACHE (ci/bits.py fetch): red with the way out when no release holds it
+#     app       the app alone from the pinned SDK (tools/pack_core.sh --app-only): links without a bitstream
 #     package   the app from the pinned SDK and the .cor with the fetched bitstream (tools/pack_core.sh)
 #     deliver   $HANDOFF/deliver-<id>/: <id>.cor, <id>.elf, deliver.json (what the pre-release's manifest.json takes), SHA256SUMS
 #     emu       the .cor's own app in ue2emu (tests/coreapp/emu/core_round.sh) with Gideon's public ROM folder (ci/emu_kit.sh)
@@ -38,6 +39,8 @@ case "$step" in
     python3 -I "$CI_CODE/ci/bits.py" stage "$id" --build "$ROOT/build/$id/out" --to "${CI_VIVADO_OUT:?CI_VIVADO_OUT}" --entry "$ENTRY" ;;
   fetch)
     python3 -I "$CI_CODE/ci/bits.py" fetch "$id" --out "${CI_BIT_CACHE:?CI_BIT_CACHE}" ;;
+  app)
+    "$ROOT/tools/pack_core.sh" "$id" --app-only ;;
   package)
     e="$(entry_dir)"; ver="$(cor_version "$id")"
     bitc="$(sed -n 's/^commit //p' "$e/key" | cut -c1-8)"
@@ -73,6 +76,6 @@ PY
     [ -z "${CI_EMU_ROMS_CACHE:-}" ] || [ -d "$CI_EMU_ROMS_CACHE" ] || cp -R "$kit/roms" "$CI_EMU_ROMS_CACHE"
     rc=0; UE2EMU_ROMS="$kit/roms" "$ROOT/tests/coreapp/emu/core_round.sh" "$id" "$d/$id.cor" "$d/$id.elf" "$HANDOFF/emu-$id" || rc=$?
     [ "$rc" = 0 ] || die "tests/coreapp/emu/core_round.sh exited $rc (77: nothing ran)" ;;
-  *) die "no step $step (vivado, fetch, package, deliver, emu)" ;;
+  *) die "no step $step (vivado, fetch, app, package, deliver, emu)" ;;
 esac
 say "green"

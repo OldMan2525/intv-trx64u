@@ -13,7 +13,7 @@ cores/*/core.toml only; no lane, core or per-fork value is written in this file 
                         reaches a machine of the fork's or the maintainer's builder)
           vivado_label  [vivado] runner_label;  vivado_image  [vivado] image;  vivado_timeout  [vivado] timeout_minutes
           trusted       true for a push or dispatch whose actor is in [vivado] approvers and started the run (no approval needed); with host
-                        builder for a push only (the builder's trust rule a: a dispatch needs the approval of `vivado` there)
+                        builder for a push only (the builder's rule a; a dispatch is its rule b when main holds the commit, else rule c: the approval of `vivado`)
           work_order    true when host is builder and a key is missing: WORK_ORDER_OUT (when set) is then written, the builder's work order
                         {"version": 1, "sha": GITHUB_SHA, "lanes": ["bits:<id>", ...], "entries": ["<id>-<key>", ...]}, one per missing core
           publish       true for a push to a branch of [releases] publish_refs or of a tag v<x.y.z>

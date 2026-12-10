@@ -18,14 +18,19 @@ started by the host menu and returning to it ([ADR-0065 of MultiCore](https://gi
    (`cores = ["mycore"]`) and renders `README.md`, `BUILD.md`, `CONTRIBUTING.md`, `PROVENANCE.md` and `LICENSING.md` for your core.
 3. Commit and push. The pipeline lints, builds the app, and packs `mycore.cor` with the bitstream of the key of your gateware.
    A new fork has no Vivado (`trx64.toml` `[vivado] host = "none"`), so the first run is red with the message that the bitstream of
-   your key is missing: build it once on your machine and publish it ([docs/upstream/build-local.md](docs/upstream/build-local.md)),
+   your key is missing: build it once on your machine and publish it (`tools/build_local.sh mycore --publish`,
+   [docs/upstream/build-local.md](docs/upstream/build-local.md)),
    or give the pipeline a Vivado ([docs/upstream/runner-local.md](docs/upstream/runner-local.md),
    [docs/upstream/runner-ephemeral.md](docs/upstream/runner-ephemeral.md)).
-4. A push to `main` publishes the pre-release `mycore-<sha8>` with `mycore.cor`, `manifest.json` and `SHA256SUMS` in your releases.
+4. A push to `main` publishes the pre-release `mycore-<sha8>` with `mycore.cor`, `manifest.json`, `registry-entry.json` and
+   `SHA256SUMS` in your releases.
+
+The settings of the fork on GitHub (Actions, the environment `vivado`): [docs/upstream/fork.md](docs/upstream/fork.md).
 
 ## Build
 
-On a Linux x86-64 machine with your own `vivado-env` image (Vivado 2024.1 is not redistributable: [vivado/README.md](vivado/README.md)):
+On a Linux x86-64 machine with your own `vivado-env` image (Vivado 2024.1 is not redistributable:
+[docs/upstream/runner-local.md](docs/upstream/runner-local.md#the-vivado-env-image)):
 
 ```
 tools/build_local.sh mycore
@@ -57,6 +62,7 @@ TRX64U MultiCore is written and switched off (`trx64.toml` `[registry] publish =
 
 | Guide | What it covers |
 |---|---|
+| [docs/upstream/fork.md](docs/upstream/fork.md) | start a fork: `new_core.py`, the GitHub settings, the first run |
 | [docs/upstream/layout.md](docs/upstream/layout.md) | the tree, who owns which path, `trx64.toml`, blocks and overrides |
 | [docs/upstream/build-local.md](docs/upstream/build-local.md) | bitstream, app and `.cor` on your machine |
 | [docs/upstream/pipeline.md](docs/upstream/pipeline.md) | the pipeline's lanes and steps, what each Vivado host does |
@@ -67,6 +73,12 @@ TRX64U MultiCore is written and switched off (`trx64.toml` `[registry] publish =
 | [docs/upstream/registry.md](docs/upstream/registry.md) | the registry publish step (off) |
 | [docs/upstream/example-core.md](docs/upstream/example-core.md) | how the example core works, gateware and app |
 | [docs/upstream/upkeep.md](docs/upstream/upkeep.md) | how upstream itself follows TRX64U MultiCore |
+
+## Claude Code
+
+`.claude/skills/multicore-core/` is the skill for building a core with this repository: the large core, the blocks and overrides, the
+app on the SDK, the pipeline, the releases. `.claude/skills/c64u-gateware/` is the C64U gateware skill of TRX64U MultiCore (Artix-7,
+the board, proven RTL and Vivado practice). A fork inherits both with every merge.
 
 ## Licence
 

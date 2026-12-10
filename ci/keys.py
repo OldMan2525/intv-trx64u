@@ -8,8 +8,9 @@ out) of every tracked file its gateware reads, as the git index of a commit hold
     python3 ci/keys.py specs <id>              print the pathspecs, one per line
 
 The files: blocks/<b> for each block of core.toml `blocks`; cores/<id> without app/, sim/, logo/ and core.toml (overrides are in); the build
-scripts tools/build_core.sh, tools/build_core.tcl and tools/sync_manifest.toml. The text beside them: the part, trx64.toml vivado.image, and
-core.toml's blocks, features, defs, rtl and layer2_extra (a new version or name moves no key). The same content gives the same key in every
+scripts tools/build_core.sh and tools/build_core.tcl. The text beside them: the part, trx64.toml vivado.image, core.toml's blocks, features,
+defs, rtl and layer2_extra (a new version or name moves no key), and the stage path of each of the core's blocks (tools/sync_manifest.toml
+[stage]; the rest of that file is the sync's and moves no key). The same content gives the same key in every
 fork, so upstream's published entry of the example serves a fork that has not changed it. Needs the pinned code-hash libraries
 (CODE_HASH_LIBS; the build image has them): without them there is no key.
 """
@@ -26,7 +27,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import trx64cfg  # noqa: E402
 
 PART = "xc7a50tfgg484-1"
-BUILD_FILES = ["tools/build_core.sh", "tools/build_core.tcl", "tools/sync_manifest.toml"]
+BUILD_FILES = ["tools/build_core.sh", "tools/build_core.tcl"]
 CORE_KEYS = ["blocks", "features", "defs", "rtl", "layer2_extra"]
 
 
@@ -50,6 +51,15 @@ def core_at(cid, commit):
     return trx64cfg.toml_loads(text, "cores/%s/core.toml@%s" % (cid, commit[:8]))
 
 
+def stage_of(blocks, commit):
+    if commit:
+        text = run(["git", "show", "%s:tools/sync_manifest.toml" % commit]).decode()
+        st = trx64cfg.toml_loads(text, "tools/sync_manifest.toml@%s" % commit[:8])["stage"]
+    else:
+        st = trx64cfg.toml_load(os.path.join(ROOT, "tools", "sync_manifest.toml"))["stage"]
+    return {b: st.get(b, "") for b in blocks}
+
+
 def entry(cid, commit=None, image=None):
     core = core_at(cid, commit)
     if image is None:
@@ -65,7 +75,9 @@ def entry(cid, commit=None, image=None):
     if not idx.strip():
         raise SystemExit("keys: no tracked file of core %s" % cid)
     body = run(code_hash + ["index"], input=idx)
-    extra = "%s %s %s\n" % (PART, image, json.dumps({k: core.get(k, "") for k in CORE_KEYS}, sort_keys=True))
+    build = {k: core.get(k, "") for k in CORE_KEYS}
+    build["stage"] = stage_of(core["blocks"], commit)
+    extra = "%s %s %s\n" % (PART, image, json.dumps(build, sort_keys=True))
     return "%s-%s" % (cid, hashlib.sha256(body + extra.encode()).hexdigest()[:16])
 
 

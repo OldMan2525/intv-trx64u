@@ -40,8 +40,8 @@ One run per ref at a time; a newer push waits for the older run.
 
 - `blocks/<b>` for each block in `core.toml` `blocks`;
 - `cores/<id>/` without `app/`, `sim/`, `logo/` and `core.toml`, overrides included;
-- `tools/build_core.sh`, `tools/build_core.tcl`, `tools/sync_manifest.toml`;
-- the part, `[vivado] image`, and `core.toml`'s `blocks`, `features`, `defs`, `rtl`, `layer2_extra`.
+- `tools/build_core.sh`, `tools/build_core.tcl`;
+- the part, `[vivado] image`, `core.toml`'s `blocks`, `features`, `defs`, `rtl`, `layer2_extra`, and the stage path of each block.
 
 The entry `<id>-<key>` is the release `<prefix>bit-<id>-<key>`. `ci/bits.py` looks for it in `[releases] repository` (empty: this
 repository), then in upstream. Vivado runs only for a key no release holds. A key no release holds with Vivado host `none` is red, and

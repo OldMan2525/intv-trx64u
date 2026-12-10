@@ -7,7 +7,8 @@
 tools/sync_manifest.toml names the files: the blocks (blocks/<name>/, each with FROM) and the copies outside blocks/ (ci/, tools/, tests/,
 docs/upstream/multicore/, the C64U gateware skill), each folder that gets a copy with a FROM of its own. The files are read with
 `git show <commit>:<path>` from --multicore (a checkout of MultiCore, any branch: the commit must be in it), else from a fresh clone of
-the manifest's url. Edits of the manifest are applied in their order; an `old` that is not there exactly once stops the sync.
+the manifest's url. Edits of the manifest are applied in their order; an `old` that is not there exactly once, or a `line_has` that is
+not on exactly one line (that line is replaced by `new`), stops the sync.
 A file of a block folder that the manifest no longer names is deleted. Prints one line per file: new, changed or same.
 --check writes nothing and exits 1 when any file would change (the files equal that commit's plus the edits).
 Never copies a file whose path names Gideon's UltiSID, Copper, low-pass filter or sampler (clean room of MultiCore's CLAUDE.md).
@@ -113,10 +114,19 @@ def main(argv):
             if f not in plan:
                 raise SystemExit("edit %s: %s is not a copied file" % (ename, f))
             t = plan[f].decode()
-            n = t.count(e["old"])
-            if n != 1:
-                raise SystemExit("edit %s: %r occurs %d times in %s at %s (the source moved: renew the edit)" % (ename, e["old"], n, f, src.commit[:12]))
-            plan[f] = t.replace(e["old"], e["new"]).encode()
+            if "line_has" in e:
+                # the whole line that holds this text (exactly one line); keeps a long or awkward line out of the manifest
+                lines = t.splitlines(keepends=True)
+                hit = [i for i, ln in enumerate(lines) if e["line_has"] in ln]
+                if len(hit) != 1:
+                    raise SystemExit("edit %s: %r is on %d lines of %s at %s (the source moved: renew the edit)" % (ename, e["line_has"], len(hit), f, src.commit[:12]))
+                lines[hit[0]] = e["new"]
+                plan[f] = "".join(lines).encode()
+            else:
+                n = t.count(e["old"])
+                if n != 1:
+                    raise SystemExit("edit %s: %r occurs %d times in %s at %s (the source moved: renew the edit)" % (ename, e["old"], n, f, src.commit[:12]))
+                plan[f] = t.replace(e["old"], e["new"]).encode()
             folder = os.path.dirname(f) if not f.startswith("blocks/") else "/".join(f.split("/")[:2])
             fromfiles[folder][3].append("%s: %s" % (os.path.relpath(f, folder), ename))
         for folder, (bfrom, what, files, edits) in fromfiles.items():

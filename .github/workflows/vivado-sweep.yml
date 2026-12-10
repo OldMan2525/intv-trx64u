@@ -1,0 +1,38 @@
+name: "Vivado: rented server sweep"
+
+# The net behind the keeper of every pipeline run (pipeline.yml, job vivado_server; Vivado host ephemeral): deletes this repository's
+# Vivado servers that no live run holds and that are idle, and the runner registrations whose server is gone (ci/ephemeral/vivado_server.py
+# sweep). A server is billed by the started hour until it is deleted. Hourly, and by hand; a repository without the variable EPH_APP_ID
+# (no rented server set up) starts no job.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vivado-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Sweep this repository's idle Vivado servers
+    if: ${{ vars.EPH_APP_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Sweep
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          EPH_APP_ID: ${{ vars.EPH_APP_ID }}
+          EPH_APP_KEY: ${{ secrets.EPH_APP_KEY }}
+          GH_READ_TOKEN: ${{ github.token }}
+        run: python3 -I ci/ephemeral/vivado_server.py sweep --repo "$GITHUB_REPOSITORY"

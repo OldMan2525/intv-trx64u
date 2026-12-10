@@ -4,7 +4,7 @@
 a release is made as a draft, filled one file at a time, every asset's digest compared with SHA256SUMS, and only then published, so a
 half-made release is never public. A published release is immutable: publishing the same files again is a no-op, other files are an error.
 
-Tokens, from the environment only: GITHUB_TOKEN or GH_TOKEN for this repository (GITHUB_REPOSITORY), BUILDS_TOKEN for any other one.
+Tokens, from the environment only: GITHUB_TOKEN or GH_TOKEN for this repository (GITHUB_REPOSITORY), BUILDS_TOKEN for another one.
 GITHUB_API_URL overrides https://api.github.com (tests).
 """
 import hashlib
@@ -60,10 +60,12 @@ def read_sums(path):
 
 
 def token_for(repo):
-    own = os.environ.get("GITHUB_REPOSITORY", "")
-    if repo == own or not own:
-        return os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
-    return os.environ.get("BUILDS_TOKEN", "")
+    """This repository: the job's token. Another one: BUILDS_TOKEN, else the job's token (it reads public repositories, and a read with a
+    token is not held to the anonymous limit that the hosted runners share)."""
+    job = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+    if repo == os.environ.get("GITHUB_REPOSITORY", repo):
+        return job
+    return os.environ.get("BUILDS_TOKEN") or job
 
 
 class Api:

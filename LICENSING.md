@@ -7,6 +7,7 @@ Files copied from elsewhere keep their own notices:
 | Files | Licence |
 |---|---|
 | `blocks/gideon/` | Gideon Zweijtzer's 1541ultimate: GPL-3.0 |
+| `blocks/host/mem/ovl_font8.mem`, `ovl_font12.mem` (the host overlay's fonts) | made from Gideon Zweijtzer's `char_generator_rom_pkg.vhd` and `font_pkg.vhd` (1541ultimate): GPL-3.0 (`blocks/gideon/LICENSE.txt`). `ovl_font8.mem` holds the glyphs of the C64 character set as hex text, as MultiCore's copy does |
 | `blocks/host/hdmi_enc/`, `blocks/icepi/` | hdl-util/hdmi: MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE` beside them) |
 | everything else | TRX64U MultiCore, the Kawari core, TRX64-Ultimate and this repository: GPL-3.0 |
 

@@ -14,4 +14,6 @@ Where the files of TRX64U-MC-CoreExample come from. Each copied folder has a `FR
 | the build, simulation and emulator images | not in git: `ci/images.env` names `ghcr.io/jondalar/trx64u-build`, `-sim`, `-emu` by digest |
 | the emulator's ROM folder | not in git: `ci/emu_kit.sh` fetches `roms/` of GideonZ/1541ultimate at a pinned commit in the run |
 
-No ROM, disk image, Kickstart or firmware image is in this repository or in a `.cor` it publishes.
+No ROM image file, disk image, Kickstart or firmware image is in this repository or in a `.cor` it publishes. One exception in
+content: the host overlay's 8x8 font `blocks/host/mem/ovl_font8.mem` is made from Gideon's GPL-3 `char_generator_rom_pkg.vhd` and holds
+the glyphs of the C64 character set as hex text (MultiCore's `PROVENANCE.md` has the same row; licence in `LICENSING.md`).

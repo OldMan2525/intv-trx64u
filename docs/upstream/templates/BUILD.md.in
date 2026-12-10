@@ -19,7 +19,7 @@ needs a RISC-V GCC with newlib or docker, Vivado needs Linux x86-64 ([docs/upstr
 ## In the pipeline
 
 Every push runs lint, the app, the `.cor` and the emulator round ([docs/upstream/pipeline.md](docs/upstream/pipeline.md)). Where
-Vivado runs is `trx64.toml` `[vivado] host`: `none`, `local` or `ephemeral`.
+Vivado runs is `trx64.toml` `[vivado] host`: `none`, `local`, `ephemeral`, or `builder` (the maintainer's builder, for a repository it has a row for).
 
 The pipeline runs on GitHub only ([docs/upstream/fork.md](docs/upstream/fork.md)).
 

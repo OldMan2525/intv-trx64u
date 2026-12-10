@@ -65,7 +65,9 @@ outside `upstream/`. A fork that edits an upstream path gets a conflict at the n
   key in every fork; `ci/bits.py` fetches `<prefix>bit-<id>-<key>` from the fork's releases, then upstream's.
 - `[vivado] host`: `none` (default: a missing key is red, the message says `tools/build_local.sh <id> --publish`), `local`
   (`runners/local/install.sh`, one label, no default labels, a hook that refuses all but push/dispatch of `pipeline.yml`), `ephemeral`
-  (`ci/ephemeral/`, a Hetzner server from the fork's snapshot, keeper and sweep). A pull request never reaches either machine.
+  (`ci/ephemeral/`, a Hetzner server from the fork's snapshot, keeper and sweep), `builder` (the maintainer's builder, only for a
+  repository it has a row for: the work order, the job `bitstreams`, `ci/keys.sh --data`, `ci/builder_bits.sh`; docs/upstream/pipeline.md).
+  A pull request never reaches any of them.
 - A red run: read the job's log first. `LANE RED: <id> fetch` = no entry for the key (publish one or switch the host); `LINT RED` names
   the file; `core_round` names the first missing step and prints the end of the emulator console.
 - Do not iterate over CI: run `ci/lint.sh`, `tools/build_core.sh --stage-only`, `tools/pack_core.sh --app-only` locally first.

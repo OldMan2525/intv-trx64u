@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The app of one core and its .cor (T279.1 P-6): the app linked from the pinned SDK alone with the core's TOML A and B, then the large .cor.
+#
+#   tools/pack_core.sh <core id> --bit <id.bit> [--version <v>] [--bit-commit <sha8>] [--out <file.cor>] [--app-only]
+#
+# Steps: the SDK of sdk.pin (tools/sdk_pin.py --fetch when it is not unpacked); the menu record (cores/<id>/app/desc.toml against the [sizes] of
+# app/sdk.toml, the SDK's descrec.py); the app (the SDK's app_build.py: base archives, the sources the base compiles for the core, the TOML A's
+# driver table, the core's library from app/lib); then the SDK's cor_pack.py pack-large (bitstream, app, record 6, the libraries' menus,
+# icon) and cor_pack.py check. Output in build/<id>/: app/ (app.bin, app.elf, app.map), <id>.elf (for the emulator), and the .cor (default
+# build/<id>/<id>.cor). --app-only stops after the link (no bitstream needed).
+# Needs riscv32-unknown-elf-g++ on the PATH (the build image ghcr.io/jondalar/trx64u-build, ci/images.env); without it the script runs itself
+# in that image with docker.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+id="${1:?usage: tools/pack_core.sh <core id> --bit <id.bit> [--version <v>] [--bit-commit <sha8>] [--out <file.cor>] [--app-only]}"; shift
+bit="" ver="" bitc="" out="" apponly=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --bit) bit="$2"; shift 2 ;;
+    --version) ver="$2"; shift 2 ;;
+    --bit-commit) bitc="$2"; shift 2 ;;
+    --out) out="$2"; shift 2 ;;
+    --app-only) apponly=1; shift ;;
+    *) echo "pack_core: unknown option $1" >&2; exit 2 ;;
+  esac
+done
+A="$ROOT/cores/$id/app"
+[ -f "$A/sdk.toml" ] && [ -f "$A/desc.toml" ] || { echo "pack_core: cores/$id/app has no sdk.toml and desc.toml" >&2; exit 1; }
+if ! command -v riscv32-unknown-elf-g++ >/dev/null 2>&1; then
+  # shellcheck disable=SC1091
+  source "$ROOT/ci/images.env"
+  command -v docker >/dev/null 2>&1 || { echo "pack_core: no riscv32-unknown-elf-g++ and no docker: run it in $BUILD_IMAGE" >&2; exit 1; }
+  args=("$id"); [ -z "$bit" ] || args+=(--bit "$(cd "$(dirname "$bit")" && pwd)/$(basename "$bit")")
+  [ -z "$ver" ] || args+=(--version "$ver"); [ -z "$bitc" ] || args+=(--bit-commit "$bitc"); [ -z "$out" ] || args+=(--out "$out")
+  [ "$apponly" = 0 ] || args+=(--app-only)
+  case "${bit:-$ROOT}" in "$ROOT"/*) ;; *) echo "pack_core: --bit must lie inside $ROOT for the container" >&2; exit 2 ;; esac
+  exec docker run --rm -u "$(id -u):$(id -g)" -v "$ROOT:$ROOT" -w "$ROOT" "$BUILD_IMAGE" bash tools/pack_core.sh "${args[@]}"
+fi
+cfg() { python3 -I - "$ROOT" "$id" "$1" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1] + "/tools")
+import trx64cfg
+print(trx64cfg.core(sys.argv[2]).get(sys.argv[3], ""))
+PY
+}
+S="$(python3 -I "$ROOT/tools/sdk_pin.py" --path 2>/dev/null || true)"
+if [ -z "$S" ] || [ ! -f "$S/VERSION" ]; then python3 -I "$ROOT/tools/sdk_pin.py" --fetch; S="$(python3 -I "$ROOT/tools/sdk_pin.py" --path)"; fi
+B="$ROOT/build/$id"
+mkdir -p "$B/app"
+maps=(--maps "$S/maps"); [ -z "$(ls "$A"/*.map.toml 2>/dev/null)" ] || maps+=(--maps "$A")
+python3 -I "$S/tools/descrec.py" compile "$A/desc.toml" "$B/desc.bin" "${maps[@]}" --sizes "$A/sdk.toml" > /dev/null
+python3 -I "$S/tools/app_build.py" build --sdk "$S" --toml-b "$A/sdk.toml" --out "$B/app" --src "$A/lib" --record "$B/desc.bin" \
+  $( [ -z "$(ls "$A"/*.map.toml 2>/dev/null)" ] || echo --maps "$A" )
+[ -s "$B/app/app.bin" ] && [ -s "$B/app/app.elf" ] || { echo "pack_core: the link made no app.bin and app.elf" >&2; exit 1; }
+cp "$B/app/app.elf" "$B/$id.elf"
+echo "pack_core: app $(wc -c < "$B/app/app.bin" | tr -d ' ') bytes (SDK $(sed -n 's/^sdk //p' "$S/VERSION"), commit $(sed -n 's/^commit //p' "$S/VERSION"))"
+[ "$apponly" = 0 ] || exit 0
+[ -s "$bit" ] || { echo "pack_core: no bitstream (--bit)" >&2; exit 1; }
+out="${out:-$B/$id.cor}"; mkdir -p "$(dirname "$out")"
+ver="${ver:-$(cfg version)}"
+bitc="${bitc:-$(git -C "$ROOT" rev-parse --short=8 HEAD)}"
+icon=(); [ -z "$(cfg icon)" ] || icon=(--icon "$ROOT/cores/$id/$(cfg icon)")
+short=(); [ -z "$(cfg short)" ] || short=(--short "$(cfg short)")
+python3 -I "$S/tools/cor_pack.py" pack-large -o "$out" --id "$id" --name "$(cfg name)" --version "$ver" --bit "$bit" --app "$B/app/app.bin" \
+  --heap 0 --sizes "$A/sdk.toml" --desc "$A/desc.toml" "${icon[@]}" "${short[@]}" --bit-commit "$bitc" --app-commit "$(git -C "$ROOT" rev-parse --short=8 HEAD)"
+python3 -I "$S/tools/cor_pack.py" check "$out" > /dev/null
+sum="$(sha256sum "$out" 2>/dev/null || shasum -a 256 "$out")"
+echo "$id.cor: $out, $(wc -c < "$out" | tr -d ' ') bytes, sha256 ${sum%% *}, checked"

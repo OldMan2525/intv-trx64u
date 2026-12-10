@@ -1,0 +1,126 @@
+# What upstream takes from TRX64U-MultiCore (T279.1 P-4, P-8, D13): tools/sync_from_multicore.py <commit> copies these files at that commit
+# and writes the FROM of every folder it fills. Nothing listed here is edited by hand in this repository: a fix goes to MultiCore first.
+#
+# [stage]: where each block lies in the build's stage (tools/build_core.sh). The stage has MultiCore's shape, so the copied files keep
+# their relative paths (../vendor/gideon/fpga, ../cores/common, ../tools/vivado_lib.tcl, mem/ovl_font8.mem) and need no edit.
+
+[source]
+repository = "Jondalar/TRX64U-MultiCore"
+url = "https://github.com/Jondalar/TRX64U-MultiCore.git"
+
+[stage]
+host = "host"
+common = "cores/common"
+gideon = "vendor/gideon"
+icepi = "vendor/icepi"
+tools = "tools"
+ddt = "blocks/ddt"
+contract = "contract"
+
+# the host files a large core reads (the list of MultiCore's large-core builds, cores/vc20/mono/build_mono.tcl): the host top, HDMI and the
+# A/V port (av_rgb.v), DDR2, the RISC-V and Gideon's system around it (ultimate_sys.vhd), USB, the network's packet port, the buttons, the
+# ICAP loader (in ultimate_sys.vhd and top.v), the pins
+[block.host]
+from = "host"
+what = "the MultiCore host files a large core is built from"
+files = [
+  "app_i2c.v", "app_input.v", "av_rgb.v", "bling_io.v", "bling_keyboard.v", "bootrom_pkg.vhd", "c64_text.v", "c64u_keyboard.v",
+  "cache_cfg_pkg.vhd", "cal_seq.v", "cart_fill.v", "case_leds.v", "cdce_mode.v", "con_ring.v", "ddr2_ctrl.v", "ddr2_lean.v",
+  "ddr2_pins.xdc", "ddr2_port.v", "dfx_decouple.v", "esp_ctl.v", "flash_gate.vhd", "gideon_vhdl.tcl", "gtp_pins.xdc",
+  "hdmi_enc/LICENSE-APACHE", "hdmi_enc/LICENSE-MIT", "hdmi_enc/audio_clock_regeneration_packet.sv",
+  "hdmi_enc/auxiliary_video_information_info_frame.sv", "hdmi_enc/hdmi.v", "hdmi_enc/packet_assembler.sv", "hdmi_enc/packet_picker.sv",
+  "hdmi_enc/tmds_channel.sv", "hdmi_gtp.v", "hdmi_modes.vh", "hdmi_out.v", "hdmi_timing.v", "i2s_out.v", "jtag_dbg.v",
+  "mem/ovl_font12.mem", "mem/ovl_font8.mem", "mode_ctl.v", "mode_req.v", "overlay.v", "pal_ram.v", "pins.xdc", "pix_layer.v",
+  "pktport_host.v", "portlock_clk.v", "pseudo_dpram_8x32_x7.vhd", "reu_ddr_map.v", "rv_dbg.v", "rv_dcache.vhd", "rv_icache.vhd",
+  "rvlite_wrapper_dc.vhd", "tmds_rep.v", "top.v", "trx_gain.v", "trx_tone.v", "uci_unit.vhd", "ui_buttons.v", "ultimate_sys.vhd",
+  "usb_dpram.vhd", "usb_phy.v", "usb_pins.xdc", "vic_scaler.v",
+]
+
+# the shared files the host top reads besides host/ (the TRX register files, the IEC bus, the drive the host's system instantiates, the
+# A/V port's encoder)
+[block.common]
+from = "cores/common"
+what = "the shared files of MultiCore's host top: TRX register block, DMA window, IEC bus, 1541 drive glue, A/V port"
+files = [
+  "trx_io.v", "trx_sys.v", "dma_win.v", "trx_engine.v", "drv_dbg.v", "iec_bus.v", "av_port.v",
+  "drive_l2.vhd", "drive_mem.vhd", "drive_unit.vhd",
+]
+
+# Gideon's VHDL of the host's system: exactly the $g/ entries of host/gideon_vhdl.tcl at the commit (tcl_list), plus the licence
+[block.gideon]
+from = "vendor/gideon"
+what = "Gideon Zweijtzer's 1541ultimate VHDL the host's system reads (GPL-3.0)"
+files = ["LICENSE.txt", "VENDOR.md"]
+tcl_list = "host/gideon_vhdl.tcl"
+tcl_var = "g"
+tcl_prefix = "fpga"
+
+# the three HDMI packet files the host's encoder takes unforked
+[block.icepi]
+from = "vendor/icepi"
+what = "the HDMI packet files of the host's encoder (hdl-util/hdmi, MIT or Apache-2.0)"
+files = [
+  "hdmi/audio_sample_packet.sv", "hdmi/audio_info_frame.sv", "hdmi/source_product_description_info_frame.sv",
+  "hdmi/LICENSE-APACHE", "hdmi/LICENSE-MIT", "ORIGIN.md",
+]
+
+[block.tools]
+from = "tools"
+what = "the Vivado helpers every MultiCore build sources (IP cache, timing exceptions)"
+files = ["vivado_lib.tcl"]
+
+# the glue a frame-buffer core takes over (MultiCore docs/dev/core-guide.md section 6): register block, frame writer, raster, clock load
+[block.ddt]
+from = "cores/ddt_mandel/trx"
+what = "register block (ddt_regs.v), frame writer (ddt_pixw.v), dummy raster (ddt_dots.v), clock load (ddt_clk_load.v)"
+files = ["ddt_regs.v", "ddt_pixw.v", "ddt_dots.v", "ddt_clk_load.v"]
+
+[block.contract]
+from = "contract"
+what = "the port list of the module layer2 the host top instantiates"
+files = ["layer2_ports.txt", "VERSION"]
+
+# files outside blocks/: MultiCore path = this repository's path
+[copy.ci]
+what = "the code normaliser of the cache keys and the emulator test of a core lane"
+files = [
+  "ci/code_hash.py=ci/code_hash.py",
+  "ci/codehash-requirements.txt=ci/codehash-requirements.txt",
+  "ci/install_codehash.sh=ci/install_codehash.sh",
+  "ci/emu_kit.sh=ci/emu_kit.sh",
+  "ci/ue2emu.sh=ci/ue2emu.sh",
+  "tests/coreapp/emu/core_round.sh=tests/coreapp/emu/core_round.sh",
+  "tools/ue2emu_core.py=tools/ue2emu_core.py",
+]
+
+[copy.docs]
+what = "MultiCore's guides a core builder reads"
+files = [
+  "docs/dev/core-guide.md=docs/upstream/multicore/core-guide.md",
+  "docs/dev/core-app-guide.md=docs/upstream/multicore/core-app-guide.md",
+  "docs/dev/sdk-guide.md=docs/upstream/multicore/sdk-guide.md",
+  "docs/contracts/trx64u-firmware-handover.md=docs/upstream/multicore/handover-contract.md",
+  "docs/adr/0065-large-cores-only-from-0-4.md=docs/upstream/multicore/adr-0065-large-cores-only.md",
+]
+
+# T279.1 D12: the C64U gateware skill is a copy of MultiCore's (T279 skill 1), its source named in the first line
+[copy.skill]
+what = "the C64U gateware skill (T279 skill 1)"
+files = [".claude/skills/fpga-gateware/SKILL.md=.claude/skills/c64u-gateware/SKILL.md"]
+
+# The edits the copies get, each applied to the copied text in this order; `old` must occur exactly once (else the sync stops: the source
+# moved). FROM lists every edit.
+[edit.ue2emu_core_sdk]
+file = "tools/ue2emu_core.py"
+old = "sys.path.insert(0, os.path.join(ROOT, \"tools\"))"
+new = "sys.path.insert(0, os.environ.get(\"SDK_TOOLS\") or os.path.join(ROOT, \"tools\"))   # T279.1: descrec and cor_pack of the pinned SDK (ci/lib.sh SDK_TOOLS)"
+
+[edit.skill_name]
+file = ".claude/skills/c64u-gateware/SKILL.md"
+old = "\nname: fpga-gateware\n"
+new = "\nname: c64u-gateware\n"
+
+[edit.skill_header]
+file = ".claude/skills/c64u-gateware/SKILL.md"
+old = "\n---\n\n# "
+new = "\n---\n\n> Copy of TRX64U-MultiCore `.claude/skills/fpga-gateware/SKILL.md` (T279 skill 1, T279.1 D12). The source is kept there; this copy is renewed by `tools/sync_from_multicore.py`. Paths below are MultiCore's tree: here the host files are `blocks/host/`, a core is `cores/<id>/` (docs/upstream/layout.md), and there is no private builder (docs/upstream/pipeline.md).\n\n# "

@@ -1,9 +1,9 @@
 ---
 name: c64u-gateware
-description: Working method for FPGA gateware in TRX64U-MultiCore (C64U / U64 Elite II, XC7A50T, Vivado 2024.1, GitHub CI, the bitstreams on the private builder) - host (layer 1) and cores (layer 2, DFX partials), VHDL/Verilog changes, routing and timing failures, LUT and block-RAM budget, simulation benches, CI runs, releases and board tests over JTAG. Use before changing anything under host/ or cores/, before pushing a run-triggering commit, when a Vivado run or a bench fails, and before handing a build to Alex for the board.
+description: Working method for FPGA gateware of a TRX64U core (C64U / U64 Elite II, XC7A50T, Vivado 2024.1) - VHDL/Verilog changes in cores/<id>/ and the blocks, routing and timing failures, LUT and block-RAM budget, bitstream entries and pre-releases, board tests over JTAG. Use before changing a core's gateware, before pushing a commit that moves a bitstream key, and when a Vivado run fails.
 ---
 
-> Copy of TRX64U-MultiCore `.claude/skills/fpga-gateware/SKILL.md` (T279 skill 1, T279.1 D12). The source is kept there; this copy is renewed by `tools/sync_from_multicore.py`. Paths below are MultiCore's tree: here the host files are `blocks/host/`, a core is `cores/<id>/` (docs/upstream/layout.md), and there is no private builder (docs/upstream/pipeline.md).
+> Copy of TRX64U-MultiCore `.claude/skills/fpga-gateware/SKILL.md` (T279 skill 1, T279.1 D12). The source is kept there; this copy is renewed by `tools/sync_from_multicore.py`. Paths below are MultiCore's tree: here the host files are `blocks/host/`, a core is `cores/<id>/` (docs/upstream/layout.md), and there is no private builder (docs/upstream/pipeline.md). The text below is MultiCore's maintainer text and is not rewritten here: DFX partials, `host/layers.txt`, `ci/plan.py`, the builder, the benches (section 6), the CI and release operations (sections 7 and 8), the person it names and the numbered runs are MultiCore's own. Here every core is a large core and the host is no partition.
 
 # FPGA gateware in TRX64U-MultiCore: how we work
 

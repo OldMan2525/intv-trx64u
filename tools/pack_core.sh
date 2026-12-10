@@ -50,8 +50,8 @@ B="$ROOT/build/$id"
 mkdir -p "$B/app"
 maps=(--maps "$S/maps"); [ -z "$(ls "$A"/*.map.toml 2>/dev/null)" ] || maps+=(--maps "$A")
 python3 -I "$S/tools/descrec.py" compile "$A/desc.toml" "$B/desc.bin" "${maps[@]}" --sizes "$A/sdk.toml" > /dev/null
-python3 -I "$S/tools/app_build.py" build --sdk "$S" --toml-b "$A/sdk.toml" --out "$B/app" --src "$A/lib" --record "$B/desc.bin" \
-  $( [ -z "$(ls "$A"/*.map.toml 2>/dev/null)" ] || echo --maps "$A" )
+amaps=(); [ -z "$(ls "$A"/*.map.toml 2>/dev/null)" ] || amaps=(--maps "$A")
+python3 -I "$S/tools/app_build.py" build --sdk "$S" --toml-b "$A/sdk.toml" --out "$B/app" --src "$A/lib" --record "$B/desc.bin" ${amaps[@]+"${amaps[@]}"}
 [ -s "$B/app/app.bin" ] && [ -s "$B/app/app.elf" ] || { echo "pack_core: the link made no app.bin and app.elf" >&2; exit 1; }
 cp "$B/app/app.elf" "$B/$id.elf"
 echo "pack_core: app $(wc -c < "$B/app/app.bin" | tr -d ' ') bytes (SDK $(sed -n 's/^sdk //p' "$S/VERSION"), commit $(sed -n 's/^commit //p' "$S/VERSION"))"

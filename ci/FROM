@@ -2,7 +2,7 @@
 repository = "Jondalar/TRX64U-MultiCore"
 commit = "f598d1f3baf9a6aadff3e106cd68b59fd2707c36"
 what = "the code normaliser of the cache keys and the emulator test of a core lane"
-edits = []
+edits = ["ue2emu.sh: ue2emu_no_local_doc", "ue2emu.sh: ue2emu_no_local"]
 files = [
   "code_hash.py (from ci/code_hash.py)",
   "codehash-requirements.txt (from ci/codehash-requirements.txt)",

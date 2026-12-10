@@ -3,25 +3,43 @@
 # Bitstream, app and .cor of one core on this machine, without GitHub (T279.1 S2): a Linux x86-64 host with docker and your own vivado-env image
 # (vivado/build_image.sh). The last lines say WNS, the .cor's size and its SHA-256.
 #
-#   tools/build_local.sh <core id> [--image vivado-env:2024.1] [--bit <id.bit>]     (--bit: skip Vivado, pack this bitstream)
+#   tools/build_local.sh <core id> [--image vivado-env:2024.1] [--bit <id.bit>] [--publish]
 #
 # 1. tools/build_core.sh <id> inside the vivado-env image (nice 15, the repository mounted at the same path)   -> build/<id>/out/<id>.bit
-# 2. tools/pack_core.sh <id> inside the build image (ci/images.env)                                           -> build/<id>/<id>.cor
-# Then publish the bitstream under its key so the pipeline (Vivado host none) finds it: python3 ci/bits.py publish <id> build/<id>/out
+# 2. ci/bits.py stage: the bitstream entry <id>-<key> under its key                                            -> build/<id>/entry/<id>-<key>/
+# 3. tools/pack_core.sh <id> inside the build image (ci/images.env)                                            -> build/<id>/<id>.cor
+# --bit: skip 1 and 2 and pack this bitstream. --publish: after 3, publish the entry as the release <prefix>bit-<entry> (ci/bits.py publish;
+# GITHUB_TOKEN with contents:write on the releases repository, e.g. GITHUB_TOKEN=$(gh auth token)), so the pipeline with Vivado host none
+# fetches it. The key and the publish need the code-hash libraries: they run in the build image unless this machine has them.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-id="${1:?usage: tools/build_local.sh <core id> [--image IMAGE] [--bit FILE]}"; shift
-image="$(python3 -I "$ROOT/tools/trx64cfg.py" get vivado.image)" bit=""
+cd "$ROOT"
+id="${1:?usage: tools/build_local.sh <core id> [--image IMAGE] [--bit FILE] [--publish]}"; shift
+image="$(python3 -I tools/trx64cfg.py get vivado.image)" bit="" publish=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --image) image="$2"; shift 2 ;;
     --bit) bit="$2"; shift 2 ;;
+    --publish) publish=1; shift ;;
     *) echo "build_local: unknown option $1" >&2; exit 2 ;;
   esac
 done
+# shellcheck source=../ci/images.env
+source ci/images.env
+inbuild() {
+  if python3 -I ci/code_hash.py check > /dev/null 2>&1; then "$@"
+  else docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e GITHUB_TOKEN -e GITHUB_REPOSITORY -v "$ROOT:$ROOT" -w "$ROOT" "$BUILD_IMAGE" "$@"; fi
+}
 if [ -z "$bit" ]; then
-  docker image inspect "$image" >/dev/null 2>&1 || { echo "build_local: no image $image here: build it with vivado/build_image.sh (docs/upstream/build-local.md)" >&2; exit 1; }
+  docker image inspect "$image" > /dev/null 2>&1 || { echo "build_local: no image $image here: build it with vivado/build_image.sh (docs/upstream/build-local.md)" >&2; exit 1; }
   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$ROOT:$ROOT" -w "$ROOT" "$image" nice -n 15 timeout 4h tools/build_core.sh "$id"
-  bit="$ROOT/build/$id/out/$id.bit"
+  bit="build/$id/out/$id.bit"
+  rm -rf "build/$id/entry"
+  inbuild python3 -I ci/bits.py stage "$id" --build "build/$id/out" --to "build/$id/entry"
 fi
 tools/pack_core.sh "$id" --bit "$bit"
+if [ "$publish" = 1 ]; then
+  [ -d "build/$id/entry" ] || { echo "build_local: --publish needs a Vivado build of this run (no --bit)" >&2; exit 1; }
+  [ -n "${GITHUB_TOKEN:-}" ] || { echo "build_local: --publish needs GITHUB_TOKEN (e.g. GITHUB_TOKEN=\$(gh auth token))" >&2; exit 1; }
+  inbuild python3 -I ci/bits.py publish --dir "build/$id/entry" --sha "$(git rev-parse HEAD)"
+fi

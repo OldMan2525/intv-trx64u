@@ -124,3 +124,14 @@ new = "\nname: c64u-gateware\n"
 file = ".claude/skills/c64u-gateware/SKILL.md"
 old = "\n---\n\n# "
 new = "\n---\n\n> Copy of TRX64U-MultiCore `.claude/skills/fpga-gateware/SKILL.md` (T279 skill 1, T279.1 D12). The source is kept there; this copy is renewed by `tools/sync_from_multicore.py`. Paths below are MultiCore's tree: here the host files are `blocks/host/`, a core is `cores/<id>/` (docs/upstream/layout.md), and there is no private builder (docs/upstream/pipeline.md).\n\n# "
+
+# ci/ue2emu.sh: no maintainer's local emulator build; UE2EMU_BIN, ue2emu on PATH (the emulator image) or the image of ci/lib.sh
+[edit.ue2emu_no_local_doc]
+file = "ci/ue2emu.sh"
+old = "#   1. UE2EMU_BIN, or on macOS the local build ~/Development/u64-emulator/target/release/ue2emu: run it as it is.\n"
+new = "#   1. UE2EMU_BIN: run it as it is.\n"
+
+[edit.ue2emu_no_local]
+file = "ci/ue2emu.sh"
+old = "if [ -z \"$bin\" ] && [ \"$(uname -s)\" = Darwin ] && [ -x \"$HOME/Development/u64-emulator/target/release/ue2emu\" ]; then bin=\"$HOME/Development/u64-emulator/target/release/ue2emu\"; fi\n"
+new = ""

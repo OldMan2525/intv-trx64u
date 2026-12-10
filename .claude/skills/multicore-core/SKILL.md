@@ -15,7 +15,7 @@ The code is the evidence: the scripts, the reports of Vivado, the run's log. Rea
 
 - From 0.4.x every core is a **large core**: one full bitstream of the XC7A50T = MultiCore's host top (`blocks/host/top.v`: HDMI, the A/V
   port, DDR2, the RISC-V system with Gideon's peripherals, USB, network, buttons, the ICAP loader) + the core's module `layer2_<id>`.
-  The host menu starts it; "Return to host menu" goes back through the ICAP loader (hand-over contract §7). DFX partial cores are
+  The host menu starts it; "Return to host menu" goes back by an IPROG from flash address 0 through the ICAP loader (hand-over contract §7, `docs/upstream/core-guide.md`). DFX partial cores are
   MultiCore's past (ADR-0065, `docs/upstream/multicore/adr-0065-large-cores-only.md`); do not build one here.
 - `layer2_<id>` has exactly the 247 ports of `blocks/contract/layer2_ports.txt`. `tools/build_core.sh` renames it to `layer2`.
   `python3 tools/layer2_ports.py check <id>` is the check; `decl` prints the declarations.

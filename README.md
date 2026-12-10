@@ -67,6 +67,7 @@ TRX64U MultiCore is written and switched off (`trx64.toml` `[registry] publish =
 | Guide | What it covers |
 |---|---|
 | [docs/upstream/fork.md](docs/upstream/fork.md) | start a fork: `new_core.py`, the GitHub settings, the first run |
+| [docs/upstream/core-guide.md](docs/upstream/core-guide.md) | what a core is in a fork, its tree, the three jobs, the way back, a checklist (MultiCore's own guide is background) |
 | [docs/upstream/layout.md](docs/upstream/layout.md) | the tree, who owns which path, `trx64.toml`, blocks and overrides |
 | [docs/upstream/build-local.md](docs/upstream/build-local.md) | bitstream, app and `.cor` on your machine |
 | [docs/upstream/pipeline.md](docs/upstream/pipeline.md) | the pipeline's lanes and steps, what each Vivado host does |

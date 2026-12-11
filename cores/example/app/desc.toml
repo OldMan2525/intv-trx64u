@@ -15,7 +15,7 @@ reset_ms = 20
 hooks = "example"             # the code of the core is the library example (lib/example.cc): it exports the core hooks
 caps = []                     # no drive, no cartridge, no medium of the core's own: the machine runs from power-up
 
-# 352 x 200 shown 3 x 3 (1056 x 600), centred on 1920 x 1080; the buffers are the reset values of FB_BASE / FB_STRIDE (blocks/ddt/ddt_regs.v)
+# 352 x 200 shown 3 x 3 (1056 x 600), centred on 1920 x 1080; the buffers are the reset values of FB_BASE / FB_STRIDE (cores/example/rtl/example_regs.v)
 [video]
 w = 352
 h = 200

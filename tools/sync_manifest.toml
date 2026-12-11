@@ -14,7 +14,6 @@ common = "cores/common"
 gideon = "vendor/gideon"
 icepi = "vendor/icepi"
 tools = "tools"
-ddt = "blocks/ddt"
 contract = "contract"
 
 # the host files a large core reads (the list of MultiCore's large-core builds, cores/vc20/mono/build_mono.tcl): the host top, HDMI and the
@@ -68,12 +67,6 @@ files = [
 from = "tools"
 what = "the Vivado helpers every MultiCore build sources (IP cache, timing exceptions)"
 files = ["vivado_lib.tcl"]
-
-# the glue a frame-buffer core takes over (MultiCore docs/dev/core-guide.md section 6): register block, frame writer, raster, clock load
-[block.ddt]
-from = "cores/ddt_mandel/trx"
-what = "register block (ddt_regs.v), frame writer (ddt_pixw.v), dummy raster (ddt_dots.v), clock load (ddt_clk_load.v)"
-files = ["ddt_regs.v", "ddt_pixw.v", "ddt_dots.v", "ddt_clk_load.v"]
 
 [block.contract]
 from = "contract"

@@ -110,14 +110,31 @@ def main(argv):
             for f in fs:
                 if f.startswith("example_"):
                     os.rename(os.path.join(dp, f), os.path.join(dp, cid + f[len("example"):]))
-    sub_file(os.path.join(dst, "layer2_%s.v" % cid), [(EXAMPLE_BANNER, "Made from the example core's layer2 file. Owned by this core, yours to change; the port list and the host's rules (halt, window, DDR2 port) are the host contract.")])
+    # every file the example owns says where its copy came from: the token @@SRC:<path in cores/example/, "example" upper case>@@ survives the renames
+    # below and becomes the true path of the example's file at the end
+    def source_of(rel):
+        d, f = os.path.split(rel)
+        if d in ("rtl", "sim/l2", "sim") and f.startswith(cid + "_"):
+            f = "example_" + f[len(cid) + 1:]
+        elif rel == "layer2_%s.v" % cid:
+            f = "layer2_example.v"
+        elif rel == "app/lib/%s.cc" % cid:
+            f = "example.cc"
+        return (d + "/" if d else "") + f
+    owned = ["layer2_%s.v" % cid, "app/sdk.toml", "app/desc.toml", "app/gateware.toml", "app/ue2emu.toml", "app/lib/%s.cc" % cid] + \
+        [os.path.relpath(os.path.join(dp, f), dst) for sub in own for dp, _, fs in os.walk(os.path.join(dst, sub)) for f in fs]
+    for rel in owned:
+        pth = os.path.join(dst, rel)
+        s = open(pth, encoding="utf-8").read()
+        s = s.replace(EXAMPLE_BANNER, "Made from the example core's file (@@SRC:%s@@). Owned by this core, yours to change; it is not part of the host contract."
+                      % source_of(rel).replace("example", "EXAMPLE"))
+        open(pth, "w", encoding="utf-8").write(s)
     for rel in ["core.toml", "layer2_%s.v" % cid, "app/gateware.toml", "app/ue2emu.toml", "app/desc.toml"] + \
             [os.path.relpath(os.path.join(dp, f), dst) for sub in own for dp, _, fs in os.walk(os.path.join(dst, sub)) for f in fs]:
         pth = os.path.join(dst, rel)
         s = open(pth, encoding="utf-8").read()
         s = re.sub(r"\bexample_(video|pixw|dots|regs|clk_load)", lambda m: "%s_%s" % (cid, m.group(1)), s)
         if rel.startswith(own):
-            s = s.replace(EXAMPLE_BANNER, "Made from the example core's file (cores/example/%s). Owned by this core, yours to change; it is not part of the host contract." % rel)
             s = s.replace("layer2_example", "layer2_%s" % cid).replace("504D5845", idhex[4:]).replace('"EXMP"', '"%s"' % four).replace("cores/example/", "cores/%s/" % cid)
             s = s.replace("The layer2 bench of the example core", "The layer2 bench of the %s core" % name).replace("of the example core", "of the %s core" % name)
         open(pth, "w", encoding="utf-8").write(s)
@@ -132,6 +149,16 @@ def main(argv):
                          ("The code of the example core", "The code of the %s core" % name), ("The example core", "The %s core" % name), ("of the example core", "of the %s core" % name)):
             s = s.replace(old, new)
         open(pth, "w", encoding="utf-8").write(s)
+    for dp, _, fs in os.walk(dst):
+        for f in fs:
+            pth = os.path.join(dp, f)
+            try:
+                s = open(pth, encoding="utf-8").read()
+            except UnicodeDecodeError:
+                continue
+            if "@@SRC:" in s:
+                s = re.sub(r"@@SRC:(.*?)@@", lambda m: "cores/example/" + m.group(1).replace("EXAMPLE", "example"), s)
+                open(pth, "w", encoding="utf-8").write(s)
     # trx64.toml: the cores line (the first core replaces the example's list, a further one is added) and the repository's name
     tp = trx64cfg.path()
     t = open(tp).read()

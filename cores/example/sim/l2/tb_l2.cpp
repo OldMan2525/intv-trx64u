@@ -12,8 +12,8 @@
 //     (top.v:1292) is the app's C64_STOP (Freeze), driven by this bench; machine_ctl = 0 as after power-on (top.v:412, only JTAG writes it);
 //   - the register window cw_*: one access at a time, request for one cpu_clk, data with cw_ack (top.v:536-549, 1608-1620);
 //   - the DDR2 behind mig_arb: c_* reads come back 22..52 ui_clk later in order, writes take their byte mask; e_* is busy one clock in eight;
-//   - the app: it reads the registers FB_BASE and FB_STRIDE (their reset values are what app/desc.toml [video] names), writes them back as the
-//     app's video init does (MultiCore coreapp/src/video.cc), then polls FRAME_SEQ and FB_LATEST as its flip does.
+//   - the app: it writes the descriptor's fb_base and fb_stride to the registers as the app's video init does (MultiCore coreapp/src/video.cc), after
+//     checking that the registers' reset values are the same, then polls FRAME_SEQ and FB_LATEST as its flip does.
 //
 //   tb_l2 [--frames N]
 //
@@ -197,9 +197,13 @@ int main(int argc, char **argv)
     printf("ident 0x%08X\n", rd32(R_IDENT_ID));
     check((FB_W * 2u) % 16 == 0, "the host's row stride (w x 2 bytes of app/desc.toml [video]) is a multiple of 16 (pix_layer.v PX_STRIDE)");
 
-    // the app's video init: the descriptor's fb_base and fb_stride are the registers' reset values; the app writes them back
-    fb_base = rd32(R_VIDEO_FB_BASE);
-    fb_stride = rd32(R_VIDEO_FB_STRIDE);
+    // the app's video init (MultiCore coreapp/src/video.cc:300-305): the descriptor's fb_base and fb_stride (DESC_FB_*, from app/desc.toml [video] and the
+    // reset states of app/gateware.toml) are written to the registers; the registers' reset values in the RTL must be the same numbers
+    const uint32_t reset_base = rd32(R_VIDEO_FB_BASE), reset_stride = rd32(R_VIDEO_FB_STRIDE);
+    printf("reset FB_BASE 0x%08X FB_STRIDE 0x%08X; descriptor 0x%08X 0x%08X\n", reset_base, reset_stride, DESC_FB_BASE, DESC_FB_STRIDE);
+    check(reset_base == DESC_FB_BASE && reset_stride == DESC_FB_STRIDE, "the registers' reset values are the descriptor's fb_base and fb_stride (RTL and TOML agree)");
+    fb_base = DESC_FB_BASE;
+    fb_stride = DESC_FB_STRIDE;
     wr32(R_VIDEO_FB_BASE, fb_base);
     wr32(R_VIDEO_FB_STRIDE, fb_stride);
     for (auto &s : fb_seen) s.assign(FB_W * FB_H * 2 / 16, 0);

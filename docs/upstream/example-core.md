@@ -19,7 +19,7 @@ the calls an app can make in the SDK's `api.md` ([core-guide.md](core-guide.md))
 | `rtl/example_pixw.v` | the frame writer: RGB565 rows of COLS pixels into four buffers of the DDR2 through the host's `e_*` port |
 | `rtl/example_dots.v` | the raster of the machine (400 x 312 pixels of two `mclk`) |
 | `rtl/example_video.v` | the four test pictures (bars, grid, gradient, moving checkerboard), each with a running white square |
-| `rtl/example_clk_load.v` | a flop on each clock port the core does not use (the load Vivado's DRC wants) |
+| `rtl/example_clk_load.v` | a flop on each clock port the core does not use (a carry-over from MultiCore's DFX builds, where an unloaded clock port in the partition failed the DRC; harmless in this flat build) |
 | `rtl/FROM` | where the first version of these files came from (history) |
 | `sim/l2/` | the layer2 bench: `l2.sh`, `tb_l2.cpp`, `unisim.v` (below) |
 | `app/sdk.toml` | the app's TOML B: the TOML A, the blocks of the host it uses, the sizes, the library `example` |
@@ -34,7 +34,8 @@ the calls an app can make in the SDK's `api.md` ([core-guide.md](core-guide.md))
 Everything in this folder is the example's own, not the host's: the register block, the frame writer, the raster and the picture are one way to
 do it, written for a 352 x 200 RGB565 picture, and a core of your own copies and changes them (`tools/new_core.py` gives it renamed copies).
 The host's side is `blocks/` and the contract of [core-guide.md](core-guide.md) (the ports, the register window, the halt rule, "The frame
-buffer the host reads"). The example's fixed assumptions, each stated again in the first lines of its file:
+buffer the host reads"). Every file here starts with the line that says so; the RTL files, `layer2_example.v`, `app/desc.toml` and `app/lib/example.cc` state the example's
+fixed assumptions again in their first lines:
 
 | Assumption | Where |
 |---|---|
@@ -55,7 +56,12 @@ a frame is published, every `e_*` write lies inside `w x h x 2` bytes of its buf
 whole, the colour bars stand in the rows the host reads, Freeze holds and releases. Three controls must fail: `app_pause` ORed into the halt line,
 a frame writer whose `COLS` is not the descriptor's `w`, and a `COLS` the writer cannot lay out. A bench of the machine under a top of your own never
 runs `layer2_<id>.v` and passes with both faults (the GameBoy fork of this repository showed black and then noise on the board).
-`ci/lint.sh core:<id>` runs it where `verilator` is installed. `tools/new_core.py` copies the folder to `cores/<id>/sim/l2/`; adapt the checks that
+The bench compiles `layer2_<id>.v`, the files of the core's `rtl` list and `unisim.v`, nothing of `blocks/`: a core whose RTL instantiates a
+module of a block or another file names it in `L2_EXTRA_SRC` (`L2_EXTRA_SRC="build/<id>/stage/host/x.v" cores/<id>/sim/l2/l2.sh`). The picture's
+width, the buffers and the controls come from your `app/desc.toml` and `app/gateware.toml`, and the bench fails when the register block's reset
+values for `FB_BASE` and `FB_STRIDE` are not the descriptor's. `ci/lint.sh core:<id>` runs the bench where `verilator` is installed. The pipeline's
+build image has no verilator, so on GitHub that step is skipped with a message ("no verilator here"): run `cores/<id>/sim/l2/l2.sh` locally before a
+Vivado run. `tools/new_core.py` copies the folder to `cores/<id>/sim/l2/`; adapt the checks that
 name the example's picture when yours differs.
 
 ## How the picture reaches the screens

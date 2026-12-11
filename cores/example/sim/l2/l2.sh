@@ -6,7 +6,11 @@
 # host's side as blocks/host/top.v gives it; then three controls that must fail:
 #   halt  app_pause in the machine's halt line (the line is the host's: c64_halt_req carries the app's stop): the machine is held, black and silent
 #   cols  the frame writer's COLS no longer the descriptor's w: the rows are not the rows the host reads (noise on HDMI, a right picture in the DDR2)
-#   odd   a COLS the writer cannot lay out (not a multiple of 8): the elaboration must refuse it
+#   odd   a COLS the writer cannot lay out (w + 1, not a multiple of 8): the elaboration must refuse it with the writer's own message
+# What it compiles: layer2_<id>.v (as staged), the files of the core's `rtl` list in core.toml, and unisim.v; nothing of blocks/. A core whose RTL
+# instantiates a module of a block (or any other file) names the extra source files in L2_EXTRA_SRC (space separated), e.g.
+# L2_EXTRA_SRC="build/<id>/stage/host/some_module.v" cores/<id>/sim/l2/l2.sh. The controls and the checks take the picture's width and the buffers
+# from app/desc.toml [video] and app/gateware.toml, so a core of another size keeps real controls.
 # Needs verilator (5.x) and a C++ compiler; nothing else. The id is the folder's: cores/<id>/sim/l2/l2.sh.
 #
 #   cores/<id>/sim/l2/l2.sh [<cache dir>]       default build/<id>/l2
@@ -35,15 +39,32 @@ for b in d["block"]:
         print(f'#define R_{b["name"].upper()}_{p["name"].upper()} 0x{b["address"] - 0x101A0000 + p["offset"]:03X}u')
 PY
 printf '#pragma once\n#include "Vlayer2_%s.h"\n#define VTOP Vlayer2_%s\n' "$id" "$id" > "$cache/l2top.h"
-# the picture's size as the host's layer takes it, from the core's descriptor
-python3 -I -c '
+# the picture as the host's layer takes it, from the core's descriptor: size, buffers (fb_base and fb_stride name a register state of gateware.toml
+# as "block.property.state", or are numbers)
+python3 -I - "$ROOT/cores/$id/app/desc.toml" "$ROOT/cores/$id/app/gateware.toml" >> "$cache/l2top.h" <<'PY'
 import sys, tomllib
 v = tomllib.load(open(sys.argv[1], "rb"))["video"]
-print("#define FB_W %du\n#define FB_H %du" % (v["w"], v["h"]))' "$ROOT/cores/$id/app/desc.toml" >> "$cache/l2top.h"
+g = tomllib.load(open(sys.argv[2], "rb"))
+def num(x):
+    if isinstance(x, int):
+        return x
+    b, p, s = x.split(".")
+    for blk in g["block"]:
+        for prop in blk.get("property", []):
+            if blk["name"] == b and prop["name"] == p:
+                for st in prop.get("state", []):
+                    if st["name"] == s:
+                        return st["value"]
+    sys.exit("l2.sh: %s is no state of gateware.toml" % x)
+print("#define FB_W %du\n#define FB_H %du" % (v["w"], v["h"]))
+print("#define DESC_FB_BASE 0x%08Xu\n#define DESC_FB_STRIDE 0x%08Xu" % (num(v["fb_base"]), num(v["fb_stride"])))
+PY
+w="$(sed -n 's/^#define FB_W \([0-9]*\)u/\1/p' "$cache/l2top.h")"
+wbad=$(( w >= 16 ? w - 8 : w + 8 )); wodd=$(( w + 1 ))
 
 build() {   # build <obj dir> <layer2 file>
   verilator --cc --exe --build -O3 --x-assign fast --x-initial fast -Wno-fatal -Wno-lint -Wno-style --top-module "layer2_$id" \
-    -Mdir "$1" "$2" "${rtl[@]}" "$HERE/unisim.v" "$HERE/tb_l2.cpp" -CFLAGS "-O2 -I$cache" -j "$JOBS" > "$1.log" 2>&1
+    -Mdir "$1" "$2" "${rtl[@]}" ${L2_EXTRA_SRC:-} "$HERE/unisim.v" "$HERE/tb_l2.cpp" -CFLAGS "-O2 -I$cache" -j "$JOBS" > "$1.log" 2>&1
 }
 fails=0
 build "$cache/obj" "$stage/cores/$id/layer2_$id.v" || { tail -20 "$cache/obj.log"; echo "l2.sh: the bench does not build"; exit 2; }
@@ -62,7 +83,9 @@ control() {   # control <name> <run|build> <sed expression> <what it is>
     echo "FAIL l2 $id (control $1): the change found nothing to change (the control is vacuous)"; fails=1; return
   fi
   if ! build "$d/obj" "$d/layer2_$id.v"; then
-    if [ "$2" = build ]; then echo "pass l2 $id (control $1): $4 is refused at elaboration"
+    if [ "$2" = build ]; then
+      if grep -q "_COLS_is_not_supported" "$d/obj.log"; then echo "pass l2 $id (control $1): $4 is refused at elaboration by the writer"
+      else tail -20 "$d/obj.log"; echo "FAIL l2 $id (control $1): the mutant failed to build, but not with the writer's message"; fails=1; fi
     else tail -20 "$d/obj.log"; echo "FAIL l2 $id (control $1): the mutant does not build"; fails=1; fi
     return
   fi
@@ -74,6 +97,6 @@ control() {   # control <name> <run|build> <sed expression> <what it is>
   fi
 }
 control halt run 's/^( *wire +halt = [^;]*);/\1 | app_pause;/' "app_pause in the halt line"
-control cols run 's/\.COLS\(352\)/.COLS(160)/' "a frame writer with COLS 160 for a picture of w 352"
-control odd build 's/\.COLS\(352\)/.COLS(100)/' "a COLS of 100"
+control cols run "s/\\.COLS\\($w\\)/.COLS($wbad)/" "a frame writer with COLS $wbad for a picture of w $w"
+control odd build "s/\\.COLS\\($w\\)/.COLS($wodd)/" "a COLS of $wodd"
 exit $fails

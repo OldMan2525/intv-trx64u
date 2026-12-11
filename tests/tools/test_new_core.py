@@ -68,9 +68,15 @@ def main():
             except UnicodeDecodeError:
                 continue
             rel = os.path.relpath(f, core)
+            s = "\n".join(l for l in s.split("\n") if "Made from the example core's file" not in l)   # the provenance names the source on purpose
             if re.search(r"example_(video|pixw|dots|regs|clk_load)|layer2_example|cores/example/|EXAMPLE - owned", s):
                 bad.append(rel)
         check(not bad, "no text of cores/tcore names the example's files or modules or keeps the example's banner" + ("" if not bad else ": " + ", ".join(bad)))
+        prov = {"rtl/tcore_pixw.v": "cores/example/rtl/example_pixw.v", "rtl/tcore_regs.v": "cores/example/rtl/example_regs.v",
+                "app/lib/tcore.cc": "cores/example/app/lib/example.cc", "app/desc.toml": "cores/example/app/desc.toml",
+                "layer2_tcore.v": "cores/example/layer2_example.v", "sim/l2/tb_l2.cpp": "cores/example/sim/l2/tb_l2.cpp"}
+        wrong = [k for k, v in prov.items() if "Made from the example core's file (%s)" % v not in open(os.path.join(core, k), encoding="utf-8").read()]
+        check(not wrong, "the banner of a copy names the example's file it came from, not the copy" + ("" if not wrong else ": " + ", ".join(wrong)))
         banner = [f for f in files(os.path.join(core, "rtl")) if f.endswith(".v") and "Owned by this core" not in open(f).read()]
         check(not banner, "every RTL file of the new core says it is owned by the core" + ("" if not banner else ": " + ", ".join(banner)))
         toml = open(os.path.join(core, "core.toml"), encoding="utf-8").read()

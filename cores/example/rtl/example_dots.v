@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // EXAMPLE - owned by this core. Copy, rename and change it to what your core needs; it is not part of the host contract.
 //
 // The raster of the example's machine: a clock, a pixel position and the two blanking lines for the frame writer (example_pixw.v). There is no

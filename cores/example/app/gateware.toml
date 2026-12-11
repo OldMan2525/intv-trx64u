@@ -1,3 +1,5 @@
+# EXAMPLE - owned by this core. Copy, rename and change it to what your core needs; it is not part of the host contract.
+#
 # TOML A of the example core (T239.3 D55 of MultiCore): the gateware's registers as capabilities. The register block is cores/example/rtl/example_regs.v with the
 # parameters of cores/example/layer2_example.v (ID "EXMP", 200 lines of 352 pixels); the host decodes 0x101A0000-0x101AFFFF to the core's window cw_*, so a
 # register's offset is its address minus 0x101A0000. Taken from MultiCore's cores/ddt_novic/app/gateware.toml (the same register block) with the field

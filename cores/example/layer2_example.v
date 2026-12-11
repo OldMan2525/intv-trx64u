@@ -7,8 +7,8 @@
 // the register window cw_* at 0x101A0000, the e_* DDR2 port, the halt rule below, and the `[video]` rules of the frame buffer
 // (docs/upstream/core-guide.md, "The frame buffer the host reads"). Everything else is the example's: the register block (rtl/example_regs.v),
 // the frame writer (rtl/example_pixw.v), the raster and the picture (rtl/example_dots.v, rtl/example_video.v), the clock loads, the idle values below.
-// What this file fixes: a 352 x 200 picture (example_pixw's COLS and LINES, example_regs' PIX_W and GEOM_LINES, app/desc.toml [video] w and h:
-// change all four together), ID "EXMP", four buffers.
+// What this file fixes: a 352 x 200 picture, which stands in five places that change together: example_pixw's COLS and LINES, example_regs' PIX_W and
+// GEOM_LINES, example_video's W and H, app/desc.toml [video] w and h, and W and H of app/lib/example.cc. ID "EXMP", four buffers.
 // tools/build_core.sh renames the module to `layer2`, the module the host top instantiates, and builds host and core flat as one bitstream
 // (a large core). What the core does not use sits at the idle value of the host's decoupler: no drive, no IEC, no cartridge port, no sound.
 // Network, USB and SD are the host's (the app uses them through the base); the way back to the host menu is the ICAP loader of the host top.

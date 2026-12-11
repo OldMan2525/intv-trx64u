@@ -20,11 +20,11 @@ starts it; the way back to the menu is a reconfiguration from flash (below). The
 | the 247 ports of `layer2` (`blocks/contract/layer2_ports.txt`) | `rtl/example_regs.v`: the register block |
 | the register window `cw_*` (0x101A0000), the DDR2 ports `c_*` and `e_*`, the halt rule (below) | `rtl/example_pixw.v`: the frame writer |
 | the `[video]` rules of the frame buffer (below) | `rtl/example_dots.v`, `rtl/example_video.v`: the raster and the picture |
-| | `rtl/example_clk_load.v`: the load a clock port needs (keep it for every clock you do not use) |
+| | `rtl/example_clk_load.v`: a flop on each unused clock port (a carry-over from MultiCore's DFX builds; harmless in a flat build) |
 | | `sim/l2/`, `app/`, `logo/` |
 
-The picture path and the registers belong to your core; the example shows one way. A file of `cores/example/` states its fixed
-assumptions (sizes, stride, formats) in its first lines; read them before you reuse the file. The upstream folder `blocks/` holds the host
+The picture path and the registers belong to your core; the example shows one way. Every file of `cores/example/` starts with the line that says it is the example's own; the RTL files, `layer2_example.v`, `app/desc.toml` and
+`app/lib/example.cc` then list their fixed assumptions (sizes, stride, formats): read them before you reuse the file. The upstream folder `blocks/` holds the host
 only. (Until v0.1.2 the example's modules were `blocks/ddt/`: [updates.md](updates.md).)
 
 **The halt rule.** The app's stop (Freeze) reaches the core as `c64_halt_req = machine_ctl[3] | (app_stop & app_pause)`

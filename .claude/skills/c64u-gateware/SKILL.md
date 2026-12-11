@@ -21,7 +21,7 @@ Two kinds of file, and the kind decides what you do with it.
   `latest`/`seq`: `docs/upstream/core-guide.md`, "The frame buffer the host reads").
 - **The example's own: copy, rename, change.** Everything in `cores/example/` (`layer2_example.v`, `rtl/example_*.v` = register block, frame writer,
   raster, picture, clock load, `sim/l2/`, `app/`). The picture path and the registers belong to your core; the example shows one way and states
-  its fixed assumptions (352 x 200, 704 bytes a row, four buffers) in the first lines of each file. `tools/new_core.py` gives a new core its own
+  its fixed assumptions (352 x 200, 704 bytes a row, four buffers) in the first lines of its RTL files, `layer2_example.v`, `app/desc.toml` and `app/lib/example.cc`. `tools/new_core.py` gives a new core its own
   renamed copies; change those, never assume a file under `cores/example/` is shared infrastructure.
 - **Halt rule.** Never OR `app_pause` into a halt. It is a gate: `app_pause = gate_frz && !machine_ctl[4]` (`blocks/host/top.v:1289`), 1 on the board
   the whole time, so the machine is held from power-on. The app's stop already arrives in `c64_halt_req = machine_ctl[3] | (app_stop & app_pause)`

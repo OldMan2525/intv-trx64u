@@ -19,7 +19,7 @@
 //   0C0 FB_LATEST R   b7 valid, b1:0 the buffer of the newest complete frame
 //   0C1 FRAME_SEQ R   8 bit counter that changes with every complete frame
 //   0C2-0C3 FB_OVERRUNS R   lines that could not be handed to the DDR2 side in time
-//   0C4-0C7 FB_BASE   RW  DDR2 byte address of frame buffer 0 (default 0x01D00000: the REU block of the host)
+//   0C4-0C7 FB_BASE   RW  DDR2 byte address of frame buffer 0 (default 0x01C00000: the REU block of the host)
 //   0C8-0CB FB_STRIDE RW  bytes between the four frame buffers (default 0x00100000)
 //   page 6 (0x6000-0x6FFF)   forwarded to the host's pixel layer (px_we, px_re, px_rdata)
 //   everything else reads 0 and is acknowledged.
@@ -74,7 +74,7 @@ module example_regs #(
     localparam [11:0] R_VIDEO_FB_BASE = 12'h0C4;
     localparam [11:0] R_VIDEO_FB_STRIDE = 12'h0C8;
     reg [7:0]  ctrl_r = 8'h00;
-    reg [31:0] fbb_r = 32'h01D00000, fbs_r = 32'h00100000;
+    reg [31:0] fbb_r = 32'h01C00000, fbs_r = 32'h00100000;
     reg [7:0]  l_a = 8'd0, l_b = 8'd0, l_q = 8'd0, n_a = 8'd0, n_b = 8'd0, n_q = 8'd0;
     reg [15:0] o_a = 16'd0, o_b = 16'd0, o_q = 16'd0;
     reg [31:0] i_a = 32'd0, i_b = 32'd0, i_q = 32'd0;

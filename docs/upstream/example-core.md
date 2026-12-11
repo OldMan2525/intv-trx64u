@@ -40,7 +40,7 @@ buffer the host reads"). The example's fixed assumptions, each stated again in t
 |---|---|
 | 352 x 200 pixels: `COLS`/`LINES` of the frame writer, `PIX_W`/`GEOM_LINES` of the register block, `W`/`H` of the picture, `[video] w`/`h` of `app/desc.toml`, `W`/`H` of `app/lib/example.cc` | change all of them together |
 | RGB565, 2 bytes a pixel; the row stride is `COLS` x 2 = 704 bytes, packed; `COLS` a multiple of 8 and at most 504 (rows 16-byte aligned) | `rtl/example_pixw.v` (a COLS it cannot lay out stops the elaboration) |
-| four buffers, `FB_BASE` 0x01D00000, `FB_STRIDE` 0x00100000 (reset values; the app writes the same values back) | `rtl/example_regs.v`, `app/desc.toml` |
+| four buffers, `FB_BASE` 0x01C00000, `FB_STRIDE` 0x00100000 (reset values; the app writes the same values back) | `rtl/example_regs.v`, `app/desc.toml` |
 | the raster: 400 x 312 pixels of two `mclk` (49.2 frames a second); the picture is its top left 352 x 200 | `rtl/example_dots.v`, `rtl/example_video.v` |
 | the halt line `c64_halt_req \| mc_halt_s[1] \| machine_ctl[1] \| ctrl[1]` and `gate_frz = 1` | `layer2_example.v` (the halt rule: [core-guide.md](core-guide.md)) |
 

@@ -50,18 +50,22 @@ read at the commit `blocks/` was taken from).
 - **`nbuf` buffers at `fb_base` + n x `fb_stride`.** `desc.toml [video]` names `fb_base`, `fb_stride` (bytes) and `nbuf`; the app writes both
   values into the registers `reg_fb_base` and `reg_fb_stride` (32 bit, little endian; `video.cc:300-305`, `desc.h:213-217`) and shows buffer `n` at
   `fb_base + n * fb_stride` (`video.cc:345`). A buffer holds `w * h * 2` bytes; `fb_stride` has to be at least that. A register offset of 0 means
-  "none" (the buffers are gateware parameters, nothing is written: `video.cc:300`, `303`). The example's values: buffers one MiB apart from 0x01D00000.
+  "none" (the buffers are gateware parameters, nothing is written: `video.cc:300`, `303`). The example's values: buffers one MiB apart from 0x01C00000 (0x01C00000-0x01FFFFFF).
 - **`latest` and `seq`, and how the app flips.** The app polls `reg_seq` (`video.cc:331`): when it equals the last value read, nothing happens. When it
   changed, the app reads `reg_latest` (`video.cc:336`): bit 7 must be set, bits 1:0 are the buffer of the newest complete frame, and the buffer number
   must be below `nbuf` (`video.cc:337`, `342`); then it makes that buffer the shown one (`front_ = fb_base + (latest & 3) * fb_stride`, `PX_BACK`,
   `video.cc:345-347`). So the core writes a frame completely, then sets `latest` and changes `seq` (the example: after the last line of the frame
   is acknowledged by the DDR2 side). A `seq` that changes before the frame is whole shows a torn picture; a `seq` that never changes shows the
   first picture for ever. At start the app reads `seq` once and takes it as the last value (`video.cc:307`).
-- **DDR2 room.** The app writes the DDR2 through `ddr_write(off, ...)` at `0x01000000 + off` (`coreapp/src/hw.cc:26`, `50`); the CPU reaches 0x01000000
-  to 0x03FFFFFF this way (the range as the maintainers give it; `hw.cc` checks no upper end). Keep the frame buffers below 0x02000000: at start the
-  app blanks every buffer first, but skips a buffer whose end lies past 0x02000000 (`video.cc:8`, `289-292`, "the app's window ends at
-  0x02000000"), so such a buffer starts with whatever the DDR2 held. The core itself writes any address with `e_*`. The example's
-  fourth buffer starts at 0x02000000 (0x01D00000 + 3 MiB): the app does not blank it; the writer writes all four buffers in turn.
+- **DDR2 room.** The app writes the DDR2 through `ddr_write(off, ...)` at `0x01000000 + off` (`coreapp/src/hw.cc:26`, `50`; no range check there). The
+  CPU's DDR2 ends at 0x04000000: the app's linker script gives `__reu_ram` 0x01000000-0x02000000, `__ram_disk` to 0x03000000, `__updater` to
+  0x03C00000 and `__cart_rom` to 0x04000000 (`host-app/target/u64ii/riscv/coreapp/linker.x:277-287`). The Neo Geo app writes with `ddr_write` up to
+  0x03F00000 and stages at 0x03F00000-0x03FFFFFF; above 64 MiB only the core's own gateware reaches (`cores/neogeo/app/lib/neoset.h:69-74`).
+  While a large SDK core runs, nothing of the base holds 0x02000000-0x03FFFFFF: the temp RAM disk (`__ram_disk`) mounts only on `BOARD_MONOLITH`
+  (`coreapp/src/tempdisk_exports.cc:24`), `__updater` has no user in the core app, `__cart_rom` is the C64 cartridge image only.
+  Keep the frame buffers below 0x02000000 all the same: at start the app blanks every buffer first, but skips a buffer whose end lies past
+  0x02000000 (`video.cc:8`, `289-292`), so such a buffer starts with whatever the DDR2 held. The core itself writes any address with `e_*`.
+  The example's four 1 MiB buffers are 0x01C00000-0x01FFFFFF, all blanked.
 - **No `[video]` (`w` = 0)** means the core draws its own picture on the VIC scaler path ([multicore/core-app-guide.md](multicore/core-app-guide.md) section 7): none of this applies.
 
 What the layer does with the picture (size, position, scale) is the descriptor's `w`, `h`, `scale`, `x0`, `y0` (`video.cc:22-31`); the person's

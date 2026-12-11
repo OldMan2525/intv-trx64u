@@ -163,7 +163,7 @@ module example_pixw #(
     reg [1:0]   u_wb = 2'd0;
     reg         u_half = 1'b0;
     // the registers cross from cpu_clk: a value counts when two samples in a row agree
-    reg [31:0]  b_a = 32'd0, b_b = 32'd0, b_q = 32'h01D00000;
+    reg [31:0]  b_a = 32'd0, b_b = 32'd0, b_q = 32'h01C00000;
     reg [31:0]  s_a = 32'd0, s_b = 32'd0, s_q = 32'h00100000;
     reg [26:0]  buf_w = 27'd0;
     localparam U_IDLE = 4'd0, U_BASE = 4'd1, U_RD = 4'd2, U_W1 = 4'd3, U_W2 = 4'd4, U_PUT = 4'd5, U_NEXT = 4'd6;

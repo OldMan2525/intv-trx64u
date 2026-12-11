@@ -179,7 +179,7 @@ size = 0xC
   dir = "rw"
     [[block.property.state]]
     name = "reset"
-    value = 0x01D00000
+    value = 0x01C00000
   [[block.property]]
   name = "fb_stride"
   offset = 0x8

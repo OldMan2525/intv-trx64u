@@ -20,7 +20,7 @@
 // Checks: the machine runs (STATUS b1 "held" 0), N frames counted (machine.frames), a frame published (video.fb_latest b7, video.frame_seq moves,
 // e_* writes); the frames lie where the host's layer reads them: buffer b at FB_BASE + b * FB_STRIDE, rows of w * 2 bytes back to back (the
 // host's PX_STRIDE = [video] w x bytes per pixel, rows 16-byte aligned), so no e_* write lands outside w * h * 2 bytes of a buffer and the
-// newest buffer is written whole, and the example's picture (colour bars) is where the host's rows put it; then Freeze: the app's stop (app_stop)
+// newest buffer is written whole, and the held machine's picture (one colour a row) is where the host's rows put it; then Freeze: the app's stop (app_stop)
 // holds the machine (STATUS b1 1, frames stand still) and its release lets it run on.
 // Exit: 0 pass, 1 fail, 2 error.
 #include "l2top.h"        // l2.sh: the Verilated top (VTOP), FB_W and FB_H of app/desc.toml [video]
@@ -229,14 +229,12 @@ int main(int argc, char **argv)
            fb_stride, latest & 3, whole, fb_seen[0].size(), FB_W, FB_H, (unsigned long long)e_outside);
     check(e_outside == 0 && whole == fb_seen[0].size(), "the frames lie where the host's layer reads them (rows of w * 2 bytes)");
 
-    // the example's picture (pattern 0, colour bars of w / 8 pixels, white first, yellow second) read with the host's stride
-    const uint32_t bar = FB_W / 8;
-    bool bars = true;
-    const uint32_t rows[] = { 0, 1, 2, FB_H / 2, FB_H - 41 };
+    // the Intellivision's picture without ROMs: the loader has not finished, the machine is held, and every row of the border window is one colour
+    bool flat = true;
+    const uint32_t rows[] = { 0, 1, 2, FB_H / 2, FB_H - 1 };
     for (uint32_t y : rows)
-        bars = bars && host_pixel(latest & 3, y, 0) == 0xFFFF && host_pixel(latest & 3, y, bar - 1) == 0xFFFF &&
-               host_pixel(latest & 3, y, bar) == 0xFFE0 && host_pixel(latest & 3, y, 2 * bar) == 0x07FF;
-    check(bars, "the colour bars stand in every row read with the host's stride (white, yellow, cyan)");
+        for (uint32_t x = 1; x < FB_W; x++) flat = flat && host_pixel(latest & 3, y, x) == host_pixel(latest & 3, y, 0);
+    check(flat, "every row read with the host's stride is the held machine's one colour");
 
     // Freeze: the app's stop holds the machine, its release lets it run on
     app_stop = true;

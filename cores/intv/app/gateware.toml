@@ -1,9 +1,7 @@
-# Made from the example core's file (cores/example/app/gateware.toml). Owned by this core, yours to change; it is not part of the host contract.
-#
-# TOML A of the Intellivision core (T239.3 D55 of MultiCore): the gateware's registers as capabilities. The register block is cores/intv/rtl/intv_regs.v with the
-# parameters of cores/intv/layer2_intv.v (ID "INTV", 200 lines of 352 pixels); the host decodes 0x101A0000-0x101AFFFF to the core's window cw_*, so a
-# register's offset is its address minus 0x101A0000. Taken from MultiCore's cores/ddt_novic/app/gateware.toml (the same register block) with the field
-# machine.ctrl.pattern (b3:2: the test picture, cores/intv/rtl/intv_video.v) added.
+# TOML A of the Intellivision core: the gateware's registers as capabilities. The register block is cores/intv/rtl/trx/intv_regs.v with the parameters of
+# cores/intv/layer2_intv.v (ID "INTV", 210 lines of 336 pixels); the host decodes 0x101A0000-0x101AFFFF to the core's window cw_*, so a register's offset is
+# its address minus 0x101A0000. Made from the example core's file (the blocks ident, irq, ddr_cal, geom, video), with the Intellivision's machine, load,
+# load2 and pad blocks.
 # Not described: page 6 (0x101A6000-0x101A6FFF), which intv_regs forwards to the host's pixel layer; the host's TOML A owns that layer.
 # desc.toml names a register of this file as "block.property" (the SDK's tools/descrec.py), so each number stands once.
 [io]
@@ -129,10 +127,46 @@ size = 0xC
     name = "halt"
     shift = 1
     bits = 1
+  [[block.property]]
+  name = "cfg0"
+  offset = 0x1
+  width = 8
+  dir = "rw"
     [[block.property.field]]
-    name = "pattern"
+    name = "ecs"
+    shift = 0
+    bits = 2
+    [[block.property.field]]
+    name = "voice"
     shift = 2
     bits = 2
+    [[block.property.field]]
+    name = "joy_swap"
+    shift = 4
+    bits = 1
+    [[block.property.field]]
+    name = "voice_dac7"
+    shift = 5
+    bits = 1
+    [[block.property.state]]
+    name = "reset"
+    value = 0x0
+  [[block.property]]
+  name = "cfg1"
+  offset = 0x2
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "voice_level"
+    shift = 0
+    bits = 3
+    [[block.property.field]]
+    name = "ecs_level"
+    shift = 3
+    bits = 3
+    [[block.property.state]]
+    name = "reset"
+    value = 0x14
   [[block.property]]
   name = "status"
   offset = 0x4
@@ -146,13 +180,101 @@ size = 0xC
     name = "held"
     shift = 1
     bits = 1
+    [[block.property.field]]
+    name = "ready"
+    shift = 2
+    bits = 1
+    [[block.property.field]]
+    name = "voice_on"
+    shift = 3
+    bits = 1
+    [[block.property.field]]
+    name = "ecs_on"
+    shift = 4
+    bits = 1
+  [[block.property]]
+  name = "ld_err"
+  offset = 0x5
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "ld_fmt"
+  offset = 0x6
+  width = 8
+  dir = "r"
   [[block.property]]
   name = "frames"
   offset = 0x8
   width = 32
   dir = "r"
-
-# 0C0-0CB: the picture's frame buffers. fb_base and fb_stride have the reset values of fbb_r and fbs_r in intv_regs.v: the host's REU block, four buffers one megabyte apart
+[[block]]
+name = "load"
+module = "intv_regs"
+owner = "core"
+address = 0x101A00B0
+size = 0x10
+  [[block.property]]
+  name = "ld_ctrl"
+  offset = 0x0
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "len_valid"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "cfg_inlist"
+    shift = 1
+    bits = 1
+    [[block.property.field]]
+    name = "len_chk"
+    shift = 2
+    bits = 2
+    [[block.property.state]]
+    name = "reset"
+    value = 0x4
+  [[block.property]]
+  name = "ld_addr"
+  offset = 0x4
+  width = 32
+  dir = "rw"
+  [[block.property]]
+  name = "ld_data"
+  offset = 0x8
+  width = 8
+  dir = "w"
+  [[block.property]]
+  name = "cart_len"
+  offset = 0xC
+  width = 32
+  dir = "rw"
+[[block]]
+name = "load2"
+module = "intv_regs"
+owner = "core"
+address = 0x101A00D0
+size = 0x4
+  [[block.property]]
+  name = "cfg_len"
+  offset = 0x0
+  width = 32
+  dir = "rw"
+[[block]]
+name = "pad"
+module = "intv_regs"
+owner = "core"
+address = 0x101A00F4
+size = 0x4
+  [[block.property]]
+  name = "pad1"
+  offset = 0x0
+  width = 16
+  dir = "rw"
+  [[block.property]]
+  name = "pad2"
+  offset = 0x2
+  width = 16
+  dir = "rw"
 [[block]]
 name = "video"
 module = "intv_regs"

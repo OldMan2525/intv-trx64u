@@ -1,32 +1,30 @@
-# Made from the example core's file (cores/example/app/sdk.toml). Owned by this core, yours to change; it is not part of the host contract.
-#
-# TOML B of the Intellivision core's app (MultiCore T239.3 D31, D58): what the app is linked from. tools/pack_core.sh links it from the pinned SDK alone
-# (the SDK's tools/app_build.py): the base's archives, the sources the base compiles for the core with the [sizes] below, the blocks the TOML A names,
-# and the core's own library `intv` (lib/). The core is described by its record (desc.toml, record 6 of the .cor): no descriptor symbol is
-# named here, and the core's code is the library that desc.toml's [core] hooks names (the SDK's example/ is the pattern).
+# TOML B of the Intellivision core's app: what the app is linked from, by tools/pack_core.sh from the pinned SDK alone (the SDK's tools/app_build.py).
+# The core's data is desc.toml (record 6 of the .cor, desc_record) and the C++ descriptor intv_desc (lib/intv.cc), the pattern of MultiCore's
+# ColecoVision app (cores/coleco/app/sdk.toml): the ROM put operations, the cartridge loads and the mount slot are code.
 [app]
 name = "intv"
-# TOML A: the core's own (gateware.toml) and the blocks of the SDK's gateware/host.toml that the base's drivers name on a large core of the host
-# top: the host's mode register (cart_regs), the ICAP loader (the way back to the host menu, MultiCore's hand-over contract section 7), the
-# partition block (the loader's decouple; MultiCore's large cores name it too) and the host's master volume and tone (audio_master). No drive,
-# cartridge or IEC block: the base runs no drive, cartridge, REU or command interface probe in this app.
+desc_record = true
+desc = "intv_desc"
+# TOML A: the core's own (gateware.toml) and the blocks of the SDK's gateware/host.toml that the base's drivers name on a large core of the host top:
+# the host's mode register (cart_regs), the ICAP loader (the way back to the host menu), the partition block and the host's master volume and tone.
 toml_a = "gateware.toml"
 base_toml_a = "host.toml"
 base_blocks = ["cart_regs", "icap_id", "icap_data", "icap_enable", "icap_count", "partition", "audio_master"]
 
-# A small core is sized small (python3 tools/app_build.py table in the SDK lists every key and its default)
-[sizes]
-ops = 200
-states = 160
-report_bytes = 16384
-
-# The core's own code: the core hooks (export corehooks), the operation intv.save (the shown picture as a BMP file in the core's folder on
-# the USB stick or the SD card) and the state intv.frames (the frame counter). The base calls intv_register at start.
+# The core's own code: its descriptor and hooks (init, release, the ROM and cartridge operations through the loader's byte register, the mount slot).
+# hk_defaults.h is a copy of MultiCore's (every core holds its own copy).
 [[library]]
 name = "intv"
-sources = ["intv.cc", "bmp.cc"]
-headers = ["bmp.h"]
-register = "intv_register"
-exports = [{ name = "corehooks", major = 1 }]
-heap_keep = 0
-heap_peak = 0
+sources = ["intv.cc"]
+headers = ["intv_regs.h", "hk_defaults.h"]
+needs = ["pad"]
+
+# The USB gamepads (the descriptor's pad spec, caps "pad"): the pad service with its maps and mapping wizard (the Input tab's Map buttons tasks), the
+# HID descriptor reader and the XInput driver; the same sources as MultiCore's ColecoVision app names
+[[library]]
+name = "pad"
+sources = ["pad.cc", "hidpad.cc", "pad_ops.cc", "padwiz.cc", "xinput.cc", "usb_xinput.cc", "pad_exports.cc", "pad_board.cc"]
+headers = ["pad.h", "hidpad.h", "xinput.h", "usb_xinput.h", "pad_api.h"]
+exports = [{ name = "pad", major = 1, table = "pad_table" }]
+init = "pad_lib_init"
+core = "pad_lib_core"

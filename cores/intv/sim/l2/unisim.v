@@ -53,6 +53,39 @@ module MMCME2_ADV #(
     assign CLKINSTOPPED = 1'b0;  assign CLKFBSTOPPED = 1'b0;
 endmodule
 
+// PLLE2_BASE (the Intellivision's clock, rtl/trx/intv_pll.v): as MMCME2_ADV above, with integer factors; CLKOUT0 only.
+module PLLE2_BASE #(
+    parameter BANDWIDTH = "OPTIMIZED",
+    parameter real CLKIN1_PERIOD = 10.0,
+    parameter integer DIVCLK_DIVIDE = 1,
+    parameter integer CLKFBOUT_MULT = 5,
+    parameter real CLKFBOUT_PHASE = 0.0,
+    parameter integer CLKOUT0_DIVIDE = 1,
+    parameter real CLKOUT0_PHASE = 0.0,
+    parameter real CLKOUT0_DUTY_CYCLE = 0.5,
+    parameter STARTUP_WAIT = "FALSE"
+) (
+    input  wire CLKIN1, CLKFBIN, RST, PWRDWN,
+    output wire CLKFBOUT,
+    output reg  CLKOUT0 = 1'b0,
+    output wire CLKOUT1, CLKOUT2, CLKOUT3, CLKOUT4, CLKOUT5,
+    output reg  LOCKED = 1'b0
+);
+    localparam integer HALF0 = (DIVCLK_DIVIDE * CLKOUT0_DIVIDE + CLKFBOUT_MULT) / (2 * CLKFBOUT_MULT);
+    localparam integer HALF = HALF0 < 1 ? 1 : HALF0;
+    integer n = 0, lock_n = 0;
+    always @(posedge CLKIN1 or posedge RST) begin
+        if (RST) begin
+            n <= 0; lock_n <= 0; LOCKED <= 1'b0; CLKOUT0 <= 1'b0;
+        end else begin
+            if (lock_n < 200) lock_n <= lock_n + 1; else LOCKED <= 1'b1;
+            if (n == HALF - 1) begin n <= 0; CLKOUT0 <= ~CLKOUT0; end else n <= n + 1;
+        end
+    end
+    assign CLKFBOUT = 1'b0;
+    assign {CLKOUT1, CLKOUT2, CLKOUT3, CLKOUT4, CLKOUT5} = 5'd0;
+endmodule
+
 module BUFG (input wire I, output wire O);
     assign O = I;
 endmodule

@@ -7,13 +7,16 @@ id = "INTV"                  # layer2_intv.v ID 32'h56544E49, byte 0 first
 board = "multicore"          # the ICAP loader answers 0x7A: the multicore profile, "Return to host menu"
 
 [regs]
-0x0A0 = 0x00                 # CTRL (intv_regs.v, reset 0x00): the machine runs from power-up, pattern 0
+0x0A0 = 0x00                 # CTRL (intv_regs.v, reset 0x00)
+0x0A2 = 0x14                 # CFG1: voice level 4, ECS level 2
+0x0A4 = 0x04                 # STATUS: the loader ready (the release waits for it)
+0x0B0 = 0x04                 # LD_CTRL: len_chk 1
 0x0C6 = 0xC0                 # FB_BASE 0x01C00000 (intv_regs.v, its reset value)
 0x0C7 = 0x01
 0x0CA = 0x10                 # FB_STRIDE 0x00100000
 
 [handover]
-core = "Intellivision"                     # the manifest's name (core.toml name)
+core = "Mattel Intellivision"                     # the manifest's name (core.toml name)
 id = "intv"                       # core.toml id
 path = "/Usb0/cores/intv.cor"
 video = "1080p"

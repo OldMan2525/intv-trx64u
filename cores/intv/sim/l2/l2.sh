@@ -68,7 +68,8 @@ build() {   # build <obj dir> <layer2 file>
 }
 fails=0
 build "$cache/obj" "$stage/cores/$id/layer2_$id.v" || { tail -20 "$cache/obj.log"; echo "l2.sh: the bench does not build"; exit 2; }
-if nice -n 15 "$cache/obj/Vlayer2_$id" > "$cache/run.log" 2>&1; then
+# run from the stage's host/, as Vivado does: the machine's $readmemh tables are named relative to it (layer2_intv.v CRC_HEX, LAYOUT_HEX)
+if (cd "$stage/host" && nice -n 15 "$cache/obj/Vlayer2_$id") > "$cache/run.log" 2>&1; then
   sed 's/^/  /' "$cache/run.log"; echo "pass l2 $id: the board top runs, draws and freezes"
 else
   sed 's/^/  /' "$cache/run.log"; echo "FAIL l2 $id"; fails=1
@@ -90,7 +91,7 @@ control() {   # control <name> <run|build> <sed expression> <what it is>
     return
   fi
   if [ "$2" = build ]; then echo "FAIL l2 $id (control $1): $4 builds"; fails=1; return; fi
-  if nice -n 15 "$d/obj/Vlayer2_$id" > "$d/run.log" 2>&1; then
+  if (cd "$stage/host" && nice -n 15 "$d/obj/Vlayer2_$id") > "$d/run.log" 2>&1; then
     echo "FAIL l2 $id (control $1): $4 passes"; fails=1
   else
     echo "pass l2 $id (control $1): $4 fails ($(grep -c '^FAIL ' "$d/run.log") checks)"

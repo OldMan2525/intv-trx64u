@@ -1,31 +1,29 @@
-# Made from the example core's file (cores/example/app/desc.toml). Owned by this core, yours to change; it is not part of the host contract.
-# What this file fixes: a 352 x 200 RGB565 picture ([video] w and h: the frame writer's COLS and LINES, the register block's PIX_W and GEOM_LINES), shown 3 x 3
-# for 1920 x 1080, four buffers at the reset values of FB_BASE and FB_STRIDE.
-#
-# The description of the Intellivision core (record 6 of its .cor, compiled by the SDK's tools/descrec.py): its identity, the library that is its
-# code, the picture, Freeze, the menu. The registers are named as "block.property" of gateware.toml. `bin/menusim --desc app/desc.toml` of the
-# SDK shows the menu on the Mac.
+# The Intellivision's data description: the tables of cores/intv/app/lib/intv.cc as TOML. The SDK's tools/descrec.py compiles it into the description
+# record (record 6 of the .cor). What the record cannot hold is code and stays in intv.cc: init, release, the operations (the ROM puts and the cartridge
+# loads through the loader's byte register) and the three functions of the mount slot. A register is written as "block.property" of gateware.toml.
 toml_a = "gateware.toml"
 
 [core]
 id = "INTV"
-name = "Intellivision"
+name = "Mattel Intellivision"
 title = "Intellivision"
 short_title = "INTV"
 folder = "intv"
 store = "Intellivision Settings"
 min_contract = 1
 reset_ms = 20
-hooks = "intv"             # the code of the core is the library intv (lib/intv.cc): it exports the core hooks
-caps = []                     # no drive, no cartridge, no medium of the core's own: the machine runs from power-up
+service_op = "pad.poll"                # the USB pads: the generic pad service writes the pad registers
+service_period_ms = 16
+run_op = "intv.cart_load"
+caps = ["cartridge", "pad"]
 
-# 352 x 200 shown 3 x 3 (1056 x 600), centred on 1920 x 1080; the buffers are the reset values of FB_BASE / FB_STRIDE (cores/intv/rtl/intv_regs.v)
+# 336 x 210 (the STIC's 168 x 210 border window, each pixel twice) shown 3 x 3 (1008 x 630), centred on 1920 x 1080
 [video]
-w = 352
-h = 200
+w = 336
+h = 210
 scale = 3
-x0 = 432
-y0 = 240
+x0 = 456
+y0 = 225
 fb_base = "video.fb_base.reset"
 fb_stride = "video.fb_stride.reset"
 nbuf = 4
@@ -39,20 +37,166 @@ reg_status = "machine.status"
 mask = 0x02
 timeout_ms = 200
 
-# ---- the one page of the core: the test picture (CTRL b3:2, cores/intv/rtl/intv_video.v); it changes at once
+# ---- ROMs (never in the repository): from the user's stick, cores/intv/ beside the .cor (the names and sizes of Intv_MiSTer's README)
+[[rom]]
+role = "EXEC"
+names = ["exec.bin", "exec.rom"]
+sizes = [8192]
+required = true
+put_op = "intv.put_exec"
+
+[[rom]]
+role = "GROM"
+names = ["grom.bin", "grom.rom"]
+sizes = [2048]
+required = true
+put_op = "intv.put_grom"
+
+[[rom]]
+role = "Intellivoice"
+names = ["sp0256-012.bin", "ivoice.bin", "012.bin"]
+sizes = [2048]
+put_op = "intv.put_voice"
+
+[[rom]]
+role = "ECS"
+names = ["ecs.bin", "ecs.rom"]
+sizes = [24576]
+put_op = "intv.put_ecs"
+
+# ---- settings
 [[core_setting]]
-key = "Test picture"
-group = "video"
-values = ["Colour bars", "Grid", "Gradient", "Checkerboard"]
-when = "live"
-reg_bind = { reg = "machine.ctrl", shift = 2, mask = 3 }
+key = "ECS"
+values = ["Auto (by cartridge)", "On", "Off"]
+when = "reset"
+reg_bind = { reg = "machine.cfg0", shift = 0, mask = 0x03 }
+
+[[core_setting]]
+key = "Intellivoice"
+values = ["Auto (by cartridge)", "On", "Off"]
+when = "reset"
+reg_bind = { reg = "machine.cfg0", shift = 2, mask = 0x03 }
+
+[[core_setting]]
+key = "Voice sound"
+group = "audio"
+values = ["Clean", "Chip DAC (7-bit)"]
+reg_bind = { reg = "machine.cfg0", shift = 5, mask = 0x01 }
+
+[[core_setting]]
+key = "Voice level"
+group = "audio"
+values = ["Off", "Half", "Normal", "Loud", "Loudest"]
+default = 4
+reg_bind = { reg = "machine.cfg1", shift = 0, mask = 0x07 }
+
+[[core_setting]]
+key = "ECS level"
+group = "audio"
+values = ["Off", "Half", "Normal", "Loud", "Loudest"]
+default = 2
+reg_bind = { reg = "machine.cfg1", shift = 3, mask = 0x07 }
+
+[[core_setting]]
+key = "Joystick ports"
+group = "input"
+values = ["Normal", "Swapped"]
+reg_bind = { reg = "machine.cfg0", shift = 4, mask = 0x01 }
+
+[[core_setting]]
+key = "Pad map"
+group = "input"
+values = ["Default", "Custom"]
+apply = "pad.set_map"
 
 # ---- tasks
-[[task]]
-label = "Save picture to file"
-op = "intv.save"
-
 [[task]]
 label = "Reset"
 op = "machine.cold_reset"
 closes_menu = true
+
+[[task]]
+label = "Reload ROMs, reset"
+op = "machine.reload_roms"
+closes_menu = true
+
+[[task]]
+label = "Eject cartridge"
+op = "intv.cart_eject"
+closes_menu = true
+
+[[task]]
+group = "input"
+label = "Map buttons, pad 1"
+op = "menu.pad_map_1"
+
+[[task]]
+group = "input"
+label = "Map buttons, pad 2"
+op = "menu.pad_map_2"
+
+# ---- media slot and file types: .int / .bin / .itv raw images (with <name>.cfg beside them when there is one), .rom Intellicart, .luigi LTO Flash
+[[media]]
+name = "Cartridge"
+state = "intv.cartridge"
+exts = ".int,.bin,.rom,.itv,.luigi"
+mount = "Run cartridge"
+mounted_tasks = "Eject cartridge"
+
+[[filetype]]
+ext = ".int"
+  [[filetype.action]]
+  label = "Run cartridge"
+  op = "intv.cart_load"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+[[filetype]]
+ext = ".bin"
+  [[filetype.action]]
+  label = "Run cartridge"
+  op = "intv.cart_load"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+[[filetype]]
+ext = ".rom"
+  [[filetype.action]]
+  label = "Run cartridge"
+  op = "intv.cart_load"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+[[filetype]]
+ext = ".itv"
+  [[filetype.action]]
+  label = "Run cartridge"
+  op = "intv.cart_load"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+[[filetype]]
+ext = ".luigi"
+  [[filetype.action]]
+  label = "Run cartridge"
+  op = "intv.cart_load"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+# ---- the USB pads: bit n of the 16 bit register of each player is buttons[n] (cores/intv/rtl/trx/intv_input.v). Default map by position (an Xbox pad:
+# A top buttons, X lower left, B lower right, LB Clear, Y Enter, RB 0, Back 1, Start 2); 3-6 can be given buttons with "Map buttons"
+[pad]
+output = "registers"
+regs = ["pad.pad1", "pad.pad2"]
+buttons = ["Up", "Down", "Left", "Right", "Top buttons", "Lower left", "Lower right", "Clear", "Enter", "0", "1", "2", "3", "4", "5", "6"]
+default = ["up", "down", "left", "right", "face_bottom", "face_left", "face_right", "l", "face_top", "r", "select", "start", "none", "none", "none", "none"]
+
+# ---- hotkeys (hk_defaults.h hk_console): CTRL + key; the Intellivision's keys (1-0, DEL, RETURN, SPACE, Z, X, C=) do not collide
+[hotkeys]
+mod = [58, 255]
+actions = [64, 40, 43, 17, 34, 41, 255]
+pc_keys = true
+
+# the slot of the core's own media engine; its three functions (spec, mount, eject) are code
+[mount]
+names = ["Cartridge"]

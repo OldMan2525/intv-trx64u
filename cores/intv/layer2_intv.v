@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Made from the example core's file (cores/example/layer2_example.v). Owned by this core, yours to change; it is not part of the host contract.
 //
-// The Intellivision core, made from the example core of TRX64U-MC-CoreExample: a test picture as an RGB565 frame buffer in the DDR2, which the host's pixel layer shows on HDMI
-// and the host's A/V port scans out at 15 kHz (blocks/host/hdmi_out.v, av_rgb.v).
+// The Intellivision core: openFPGA-Intellivision's machine (Miasmark, MIT; rtl/upstream, rtl/gen) on its own 42.96 MHz clock (rtl/trx/intv_pll.v),
+// its 128K x 16 SRAM in the DDR2 behind the port c_* (rtl/trx/intv_mem.v), its picture as an RGB565 frame buffer in the DDR2 behind the port e_*
+// (rtl/trx/intv_pixw.v), which the host's pixel layer shows on HDMI and the A/V port scans out, its sound on audio_l/r, its controllers from the C64
+// joysticks, keyboard and the app's USB pads (rtl/trx/intv_input.v). The app loads the ROMs and the cartridge through the register block
+// (rtl/trx/intv_regs.v: LD_ADDR / LD_DATA, a byte at a time into the upstream loader).
 // What is the host's contract here: the port list of this module (blocks/contract/layer2_ports.txt, `tools/layer2_ports.py check intv`),
-// the register window cw_* at 0x101A0000, the e_* DDR2 port, the halt rule below, and the `[video]` rules of the frame buffer
-// (docs/upstream/core-guide.md, "The frame buffer the host reads"). Everything else is the example's: the register block (rtl/intv_regs.v),
-// the frame writer (rtl/intv_pixw.v), the raster and the picture (rtl/intv_dots.v, rtl/intv_video.v), the clock loads, the idle values below.
-// What this file fixes: a 352 x 200 picture, which stands in five places that change together: intv_pixw's COLS and LINES, intv_regs' PIX_W and
-// GEOM_LINES, intv_video's W and H, app/desc.toml [video] w and h, and W and H of app/lib/example.cc. ID "INTV", four buffers.
+// the register window cw_* at 0x101A0000, the c_* and e_* DDR2 ports, the halt rule below, and the `[video]` rules of the frame buffer
+// (docs/upstream/core-guide.md, "The frame buffer the host reads").
+// What this file fixes: a 336 x 210 picture, which stands in four places that change together: intv_pixw's COLS and LINES, intv_regs' PIX_W and
+// GEOM_LINES, intv_top's window, app/desc.toml [video] w and h. ID "INTV", four buffers.
 // tools/build_core.sh renames the module to `layer2`, the module the host top instantiates, and builds host and core flat as one bitstream
-// (a large core). What the core does not use sits at the idle value of the host's decoupler: no drive, no IEC, no cartridge port, no sound.
-// Network, USB and SD are the host's (the app uses them through the base); the way back to the host menu is the ICAP loader of the host top.
+// (a large core). What the core does not use sits at the idle value of the host's decoupler: no drive, no IEC, no cartridge port.
 `timescale 1ns / 1ps
 module layer2_intv (
     input  wire IEC_ATN_I,
@@ -263,34 +264,28 @@ module layer2_intv (
     output wire signed [23:0] audio_r
 );
 
-    // ---------------------------------------------------------------- the machine: raster, pattern, frame count
-    // CTRL (0x0A0): b0 reset hold, b1 halt (Freeze), b3:2 the pattern (the menu's "Test picture", app/desc.toml)
-    // The halt line is the host's rule: c64_halt_req carries the app's stop (blocks/host/top.v: c64_halt_req = machine_ctl[3] | (app_stop & app_pause)),
-    // so never OR app_pause (a permission, 1 on the board the whole time) or app_stop into it: the machine would be held from power-on.
+    // ---------------------------------------------------------------- the halt line and the register block (cpu_clk)
+    // CTRL (0x0A0): b0 reset hold, b1 halt (Freeze). The halt line is the host's rule: c64_halt_req carries the app's stop (blocks/host/top.v:
+    // c64_halt_req = machine_ctl[3] | (app_stop & app_pause)), so never OR app_pause (a permission, 1 on the board the whole time) or app_stop into it.
     wire [7:0]  ctrl;
     wire        halt = c64_halt_req | mc_halt_s[1] | machine_ctl[1] | ctrl[1];
     reg         halted_q = 1'b0;
     always @(posedge cpu_clk) halted_q <= halt;
-    wire [15:0] rgb565;
-    wire        hblank, vblank, dotst, video_rst;
-    wire [31:0] frames;
-    intv_video video (
-        .cpu_clk(cpu_clk), .hold(ctrl[0]), .halt(halted_q), .pattern(ctrl[3:2]), .mclk(mclk), .mclk_rst(mclk_rst),
-        .rgb565(rgb565), .hblank(hblank), .vblank(vblank), .dotst(dotst), .video_rst(video_rst), .frames(frames)
-    );
     assign c64_halted = halted_q;
     assign c64_leds = 5'd0;
-    wire [7:0] status = {6'd0, halted_q, ctrl[0] | cpu_rst};
 
-    // ---------------------------------------------------------------- the window the app reads (0x101A0000, app/gateware.toml)
-    wire [31:0] fb_base, fb_stride;
-    wire [7:0]  fb_latest, fb_seq;
-    wire [15:0] fb_over;
-    intv_regs #(.ID(32'h56544E49), .GEOM_LINES(16'd200), .PIX_W(16'd352)) regs (     // ID "INTV", byte 0 first
+    wire [31:0] fb_base, fb_stride, frames, cart_len, cfg_len;
+    wire [7:0]  fb_latest, fb_seq, status, cfg0, cfg1, ld_err, ld_fmt, ld_ctrl, ld_d;
+    wire [15:0] fb_over, pad1, pad2;
+    wire [27:0] ld_a;
+    wire        ld_tgl, ld_done_tgl;
+    intv_regs #(.ID(32'h56544E49), .GEOM_LINES(16'd210), .PIX_W(16'd336)) regs (     // ID "INTV", byte 0 first
         .clk(cpu_clk), .we(cw_we), .re(cw_re), .addr(cw_addr), .wdata(cw_wdata), .rdata(cw_rdata), .ack(cw_ack), .irq(cw_irq),
         .build(usr_access), .ddr_cal(ddr_cal), .px_we(px_we), .px_re(px_re), .px_rdata(px_rdata),
         .ev_vsync(px_ev_vsync), .ev_flip(px_ev_flip), .ctrl(ctrl), .status(status), .info(frames),
-        .fb_latest(fb_latest), .fb_seq(fb_seq), .fb_over(fb_over), .fb_base(fb_base), .fb_stride(fb_stride)
+        .fb_latest(fb_latest), .fb_seq(fb_seq), .fb_over(fb_over), .fb_base(fb_base), .fb_stride(fb_stride),
+        .cfg0(cfg0), .cfg1(cfg1), .ld_err(ld_err), .ld_fmt(ld_fmt), .ld_ctrl(ld_ctrl), .cart_len(cart_len), .cfg_len(cfg_len),
+        .pad1(pad1), .pad2(pad2), .ld_tgl(ld_tgl), .ld_a(ld_a), .ld_d(ld_d), .ld_done_tgl(ld_done_tgl)
     );
 
     // the drive and GCR windows: nothing behind them, they answer at once with 0 (a stray access is no bus timeout)
@@ -306,9 +301,48 @@ module layer2_intv (
     assign drv_io_nc = 1'b0;
     assign gcr_io_nc = 1'b0;
 
+    // ---------------------------------------------------------------- the Intellivision on its own clock (rtl/trx/intv_pll.v, 42.96 MHz)
+    wire        iclk, irst;
+    intv_pll intv_clkgen (.clk_in(cpu_clk), .clk_out(iclk), .rst(irst));
+
+    wire        dotst, hblank, vblank, snd_tgl;
+    wire [15:0] rgb565, snd;
+    wire        m_req, m_we, m_rdy, m_ack;
+    wire [16:0] m_addr;
+    wire [15:0] m_wdata, m_rdata;
+    wire [1:0]  m_be;
+    intv_top #(.CRC_HEX("../cores/intv/rtl/upstream/tables/cart_crc.hex"), .LAYOUT_HEX("../cores/intv/rtl/upstream/tables/cart_layouts.hex")) machine (
+        .clk(iclk), .rst(irst), .hold(ctrl[0] | cpu_rst), .halt(halted_q),
+        .cfg0(cfg0), .cfg1(cfg1), .ld_ctrl(ld_ctrl), .cart_len(cart_len), .cfg_len(cfg_len),
+        .ld_tgl(ld_tgl), .ld_a(ld_a), .ld_d(ld_d), .ld_done_tgl(ld_done_tgl),
+        .joy1(c64_joy1), .joy2(c64_joy2), .keys(c64_keys), .pad1(pad1), .pad2(pad2),
+        .status(status), .ld_err(ld_err), .ld_fmt(ld_fmt), .frames(frames),
+        .dotst(dotst), .rgb565(rgb565), .hblank(hblank), .vblank(vblank), .snd(snd), .snd_tgl(snd_tgl),
+        .mem_req(m_req), .mem_we(m_we), .mem_addr(m_addr), .mem_wdata(m_wdata), .mem_be(m_be),
+        .mem_rdy(m_rdy), .mem_ack(m_ack), .mem_rdata(m_rdata)
+    );
+
+    // the Pocket's SRAM of the upstream design, 128K x 16 words in the DDR2 at 0x01000000 through the port c_*
+    intv_mem #(.BASE(32'h01000000)) mem (
+        .clk(iclk), .req(m_req), .we(m_we), .addr(m_addr), .wdata(m_wdata), .be(m_be), .rdy(m_rdy), .ack(m_ack), .rdata(m_rdata), .reqs(),
+        .ui_clk(ui_clk), .ui_rst(ui_rst), .c_addr(c_addr), .c_cmd(c_cmd), .c_en(c_en), .c_rdy(c_rdy),
+        .c_wdf_data(c_wdf_data), .c_wdf_mask(c_wdf_mask), .c_wdf_wren(c_wdf_wren), .c_rd_data(c_rd_data), .c_rd_valid(c_rd_valid)
+    );
+
+    // ---------------------------------------------------------------- the sound: the machine's sample into mclk, both channels
+    (* ASYNC_REG = "TRUE" *) reg [2:0] snd_s = 3'b000;
+    reg signed [23:0] aud = 24'sd0;
+    always @(posedge mclk) begin
+        snd_s <= {snd_s[1:0], snd_tgl};
+        if (snd_s[2] != snd_s[1]) aud <= halted_q ? 24'sd0 : {snd, 8'd0};
+    end
+    assign audio_l = aud;
+    assign audio_r = aud;
+
     // ---------------------------------------------------------------- the picture: four RGB565 buffers in the DDR2 through the port e_*
-    intv_pixw #(.COLS(352), .LINES(200)) pixw (
-        .sys_clk(mclk), .sys_rst(video_rst), .dotst(dotst), .rgb565(rgb565), .hblank(hblank), .vblank(vblank),
+    // 336 x 210: the border window (168 x 210) with every pixel twice (rtl/trx/intv_top.v)
+    intv_pixw #(.COLS(336), .LINES(210)) pixw (
+        .sys_clk(iclk), .sys_rst(irst), .dotst(dotst), .rgb565(rgb565), .hblank(hblank), .vblank(vblank),
         .quiet(), .frame_tgl(), .latest(fb_latest), .seq(fb_seq), .overruns(fb_over), .lines_out(), .e_acc(), .ui_dbg(),
         .fb_base(fb_base), .fb_stride(fb_stride),
         .ui_clk(ui_clk), .ui_rst(ui_rst), .e_addr(e_addr), .e_cmd(e_cmd), .e_en(e_en), .e_rdy(e_rdy),
@@ -369,14 +403,6 @@ module layer2_intv (
     assign ap_addr = 16'd0;
     assign ap_req = 1'b0;
     assign ap_wdata = 8'd0;
-    assign audio_l = 24'sd0;
-    assign audio_r = 24'sd0;
-    assign c_addr = 27'd0;
-    assign c_cmd = 3'd0;
-    assign c_en = 1'b0;
-    assign c_wdf_data = 128'd0;
-    assign c_wdf_mask = 16'd0;
-    assign c_wdf_wren = 1'b0;
     assign cart_active = 1'b0;
     assign cram_rdata = 4'd0;
     assign d7ff_data = 8'd0;

@@ -4,11 +4,10 @@
 repository = "Jondalar/TRX64U-MultiCore"
 commit = "f598d1f3baf9a6aadff3e106cd68b59fd2707c36"
 source = "cores/ddt_mandel/trx"
-what = "register block (intv_regs.v), frame writer (intv_pixw.v), dummy raster (intv_dots.v), clock load (intv_clk_load.v)"
+what = "register block (intv_regs.v), frame writer (intv_pixw.v), clock load (intv_clk_load.v)"
 edits = ["frame writer: the row stride follows COLS, a COLS it cannot lay out stops the elaboration", "renamed ddt_* -> example_*"]
 files = [
   "intv_clk_load.v",
-  "intv_dots.v",
   "intv_pixw.v",
   "intv_regs.v",
 ]

@@ -5,8 +5,9 @@
 #   tree        trx64.toml (tools/trx64cfg.py check), path ownership (tools/check_ownership.py: upstream red for a changed fork path; a fork
 #               lists the upstream paths it changed and the overrides whose upstream file moved), no @NAME@ left in the seeds, the workflow
 #               rules (ci/check_workflows.py), every FROM names files that exist, tools/new_core.py makes a core that owns its copies of the
-#               example's RTL and bench (tests/tools/test_new_core.py), the syntax of every Python and shell file (shellcheck and actionlint
-#               too where they are installed)
+#               example's RTL and bench (tests/tools/test_new_core.py), the local build scripts with fake vivado and docker
+#               (tests/tools/test_build_scripts.sh), the PLLE2_BASE model of the example's unisim.v where verilator and iverilog are installed
+#               (tests/sim/pll_model.sh), the syntax of every Python and shell file (shellcheck and actionlint too where they are installed)
 #   core:<id>   core.toml, the ports of layer2_<id> against the contract, the stage of tools/build_core.sh, and the app against the pinned SDK:
 #               the menu record (descrec.py compile) and the TOML A and B (app_build.py build --dry-run), and the layer2 bench of the core
 #               (cores/<id>/sim/l2/l2.sh: layer2_<id>.v against the host's side, with its controls) where verilator is installed
@@ -53,7 +54,7 @@ PY
     if command -v verilator > /dev/null && command -v iverilog > /dev/null; then
       step "the PLLE2_BASE model of unisim.v"
       bash tests/sim/pll_model.sh || bad "tests/sim/pll_model.sh"
-    fi
+    else echo "(no verilator and iverilog here: the PLLE2_BASE model is not checked)"; fi
     step "syntax"
     while IFS= read -r f; do python3 -m py_compile "$f" 2>&1 || bad "$f"; done < <(git ls-files '*.py')
     while IFS= read -r f; do bash -n "$f" || bad "$f"; done < <(git ls-files '*.sh')

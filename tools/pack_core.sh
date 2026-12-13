@@ -35,7 +35,7 @@ if ! command -v riscv32-unknown-elf-g++ >/dev/null 2>&1; then
   args=("$id"); [ -z "$bitabs" ] || args+=(--bit "$bitabs")
   [ -z "$ver" ] || args+=(--version "$ver"); [ -z "$bitc" ] || args+=(--bit-commit "$bitc"); [ -z "$out" ] || args+=(--out "$out")
   [ "$apponly" = 0 ] || args+=(--app-only)
-  case "${bitabs:-$ROOT}" in "$ROOT"/*) ;; *) echo "pack_core: --bit must lie inside $ROOT for the container" >&2; exit 2 ;; esac
+  [ -z "$bitabs" ] || case "$bitabs" in "$ROOT"/*) ;; *) echo "pack_core: --bit must lie inside $ROOT for the container" >&2; exit 2 ;; esac
   exec docker run --rm -u "$(id -u):$(id -g)" -v "$ROOT:$ROOT" -w "$ROOT" "$BUILD_IMAGE" bash tools/pack_core.sh "${args[@]}"
 fi
 cfg() { python3 -I - "$ROOT" "$id" "$1" <<'PY'

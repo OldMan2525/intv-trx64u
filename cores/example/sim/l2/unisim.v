@@ -4,11 +4,11 @@
 // Bench models of the three Xilinx primitives a core's own clock module uses (an MMCME2_ADV, a PLLE2_BASE and a BUFG), for the layer2 bench (l2.sh). The
 // example takes mclk from the host and has no clock module, so nothing here is instantiated by it: a core that makes its own clock keeps the
 // file and the bench builds it. Not the vendor's models: only what such a clock module relies on.
-//   MMCME2_ADV: CLKOUT0 = CLKIN1 x CLKFBOUT_MULT_F / DIVCLK_DIVIDE / CLKOUT0_DIVIDE_F, rounded to a whole number of CLKIN1 half periods per
-//               CLKOUT0 half period. LOCKED goes high LOCK_CYCLES CLKIN1 clocks after RST falls and low with RST, as the real one does (its
+//   MMCME2_ADV: CLKOUT0 = CLKIN1 x CLKFBOUT_MULT_F / DIVCLK_DIVIDE / CLKOUT0_DIVIDE_F, rounded to a whole number of CLKIN1 periods per
+//               CLKOUT0 half period (at least one: a CLKOUT0 faster than CLKIN1 / 2 runs at CLKIN1 / 2). LOCKED goes high LOCK_CYCLES CLKIN1 clocks after RST falls and low with RST, as the real one does (its
 //               lock takes far longer: the bench only needs the order). CLKOUT0 stands still while RST is high. Only CLKOUT0 runs.
 //   PLLE2_BASE: CLKOUTn = CLKIN1 x CLKFBOUT_MULT / DIVCLK_DIVIDE / CLKOUTn_DIVIDE for n = 0..5, each half period rounded to a whole number of CLKIN1
-//               half periods (at least one). LOCKED and RST as for the MMCME2_ADV; PWRDWN is not modelled. Duty cycle and phase are not modelled.
+//               half periods (at least one: an output faster than CLKIN1 runs at CLKIN1's rate, and the model says so at time 0). LOCKED and RST as for the MMCME2_ADV; PWRDWN is not modelled. Duty cycle and phase are not modelled.
 //   BUFG: a wire.
 `timescale 1ns / 1ps
 module MMCME2_ADV #(
@@ -37,7 +37,8 @@ module MMCME2_ADV #(
     output reg  LOCKED = 1'b0,
     output wire CLKINSTOPPED, CLKFBSTOPPED
 );
-    localparam integer HALF = $rtoi(DIVCLK_DIVIDE * CLKOUT0_DIVIDE_F / CLKFBOUT_MULT_F / 2.0 + 0.5);
+    localparam integer HALF0 = $rtoi(DIVCLK_DIVIDE * CLKOUT0_DIVIDE_F / CLKFBOUT_MULT_F / 2.0 + 0.5);
+    localparam integer HALF = (HALF0 < 1) ? 1 : HALF0;
     localparam integer LOCK_CYCLES = 200;
     integer n = 0, lock_n = 0;
     always @(posedge CLKIN1 or posedge RST) begin
@@ -61,7 +62,7 @@ endmodule
 
 module PLLE2_BASE #(
     parameter BANDWIDTH = "OPTIMIZED",
-    parameter real CLKIN1_PERIOD = 10.0,
+    parameter real CLKIN1_PERIOD = 0.0,
     parameter integer DIVCLK_DIVIDE = 1,
     parameter integer CLKFBOUT_MULT = 5,
     parameter real CLKFBOUT_PHASE = 0.0,
@@ -83,7 +84,7 @@ module PLLE2_BASE #(
     parameter real CLKOUT3_PHASE = 0.0,
     parameter real CLKOUT4_PHASE = 0.0,
     parameter real CLKOUT5_PHASE = 0.0,
-    parameter real REF_JITTER1 = 0.0,
+    parameter real REF_JITTER1 = 0.010,
     parameter STARTUP_WAIT = "FALSE"
 ) (
     input  wire CLKFBIN, CLKIN1, PWRDWN, RST,
@@ -91,18 +92,20 @@ module PLLE2_BASE #(
     output reg  CLKOUT0 = 1'b0, CLKOUT1 = 1'b0, CLKOUT2 = 1'b0, CLKOUT3 = 1'b0, CLKOUT4 = 1'b0, CLKOUT5 = 1'b0,
     output reg  LOCKED = 1'b0
 );
-    // CLKIN1 half periods in a half period of CLKOUTn: DIVCLK_DIVIDE x CLKOUTn_DIVIDE / CLKFBOUT_MULT, rounded, at least 1
-    function integer half(input integer div);
-        integer h;
-        begin
-            h = (2 * DIVCLK_DIVIDE * div + CLKFBOUT_MULT) / (2 * CLKFBOUT_MULT);
-            half = (h < 1) ? 1 : h;
-        end
+    // CLKIN1 half periods in a half period of CLKOUTn: DIVCLK_DIVIDE x CLKOUTn_DIVIDE / CLKFBOUT_MULT, rounded (half_raw), at least 1 (half)
+    function integer half_raw(input integer div);
+        half_raw = (2 * DIVCLK_DIVIDE * div + CLKFBOUT_MULT) / (2 * CLKFBOUT_MULT);
     endfunction
+    function integer half(input integer div);
+        half = (half_raw(div) < 1) ? 1 : half_raw(div);
+    endfunction
+    initial if (half_raw(CLKOUT0_DIVIDE) < 1 || half_raw(CLKOUT1_DIVIDE) < 1 || half_raw(CLKOUT2_DIVIDE) < 1 || half_raw(CLKOUT3_DIVIDE) < 1
+                || half_raw(CLKOUT4_DIVIDE) < 1 || half_raw(CLKOUT5_DIVIDE) < 1)
+        $display("PLLE2_BASE %m: an output is faster than CLKIN1; this bench model runs it at CLKIN1's rate");
     localparam integer LOCK_CYCLES = 200;
     integer lock_n = 0, n0 = 0, n1 = 0, n2 = 0, n3 = 0, n4 = 0, n5 = 0;
     assign CLKFBOUT = 1'b0;
-    always @(CLKIN1 or RST) begin
+    always @(posedge CLKIN1 or negedge CLKIN1 or posedge RST) begin
         if (RST) begin
             lock_n <= 0; LOCKED <= 1'b0;
             n0 <= 0; n1 <= 0; n2 <= 0; n3 <= 0; n4 <= 0; n5 <= 0;

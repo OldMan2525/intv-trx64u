@@ -9,7 +9,7 @@
 #   S2  build_local.sh: `docker run --init` (before the image), and exit 124 of the build prints its own line and is passed on
 #   S5  l2.sh runs the model with stage/host as its working directory
 #   S6  tb_l2.cpp says its picture checks are the example's
-#   S8  pack_core.sh: a relative --bit is passed to the container as an absolute path
+#   S8  pack_core.sh: a relative --bit is passed to the container as an absolute path; --app-only without --bit reaches the container too
 set -uo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
@@ -36,7 +36,7 @@ FAKE
 chmod +x "$t/bin/vivado" "$t/bin/docker"
 
 # S1
-(cd "$w" && PATH="$t/bin:$PATH" tools/build_core.sh example > "$t/s1.out" 2>&1); rc=$?
+(cd "$w" && PATH="$t/bin:$PATH" HOME_VIVADO="$t/home" tools/build_core.sh example > "$t/s1.out" 2>&1); rc=$?
 [ "$rc" = 1 ] && [ -s "$w/build/example/out/vivado.log" ] && grep -q "fake vivado in .*/stage/host" "$w/build/example/out/vivado.log"
 check $? "S1 build_core.sh: vivado wrote its log (exit $rc, no bitstream), out/vivado.log exists"
 
@@ -54,9 +54,15 @@ check $? "S5 l2.sh runs the bench and the controls in stage/host"
 grep -q "picture checks below .* are the example's" "$w/cores/example/sim/l2/tb_l2.cpp"
 check $? "S6 tb_l2.cpp header: the picture checks are the example's"
 
-# S8: a relative --bit, from a subdirectory
+# S8: a relative --bit, from a subdirectory. The PATH holds only what the docker branch needs and the fake docker, so the branch runs also where
+# riscv32-unknown-elf-g++ is installed (the build image of the lint job, a Mac with the compiler)
+s8="$t/s8bin"; mkdir -p "$s8"; ln -s "$t/bin/docker" "$s8/docker"
+for c in bash dirname basename id; do ln -s "$(command -v "$c")" "$s8/$c"; done
 mkdir -p "$w/build/example/out"; : > "$w/build/example/out/example.bit"
-(cd "$w/build" && PATH="$t/bin:$PATH" FAKE_LOG="$t/s8.args" ../tools/pack_core.sh example --bit example/out/example.bit > "$t/s8.out" 2>&1); rc=$?
+(cd "$w/build" && PATH="$s8" FAKE_LOG="$t/s8.args" ../tools/pack_core.sh example --bit example/out/example.bit > "$t/s8.out" 2>&1); rc=$?
 [ "$rc" = 0 ] && grep -q -- "--bit $w/build/example/out/example.bit" "$t/s8.args" && ! grep -q "must lie inside" "$t/s8.out"
 check $? "S8 pack_core.sh: a relative --bit reaches the container as an absolute path (exit $rc)"
+(cd "$w" && PATH="$s8" FAKE_LOG="$t/s8b.args" tools/pack_core.sh example --app-only > "$t/s8b.out" 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -q -- "pack_core.sh example --app-only" "$t/s8b.args"
+check $? "S8 pack_core.sh: --app-only without --bit reaches the container (exit $rc)"
 [ "$fails" = 0 ] && echo "test_build_scripts: PASS" || { echo "test_build_scripts: $fails FAIL"; exit 1; }

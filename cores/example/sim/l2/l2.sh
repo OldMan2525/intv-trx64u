@@ -11,7 +11,8 @@
 # instantiates a module of a block (or any other file) names the extra source files in L2_EXTRA_SRC (space separated), e.g.
 # L2_EXTRA_SRC="build/<id>/stage/host/some_module.v" cores/<id>/sim/l2/l2.sh. The controls and the checks take the picture's width and the buffers
 # from app/desc.toml [video] and app/gateware.toml, so a core of another size keeps real controls.
-# The bench runs with stage/host as its working directory, as Vivado runs, so a relative $readmemh path of the core's RTL means the same in both.
+# The model runs with stage/host as its working directory, as Vivado runs, so a relative $readmemh path of the core's RTL means the same in both
+# (verilator and L2_EXTRA_SRC still resolve from the caller's directory).
 # Needs verilator (5.x) and a C++ compiler; nothing else. The id is the folder's: cores/<id>/sim/l2/l2.sh.
 #
 #   cores/<id>/sim/l2/l2.sh [<cache dir>]       default build/<id>/l2
@@ -25,7 +26,6 @@ command -v verilator > /dev/null || { echo "l2.sh: no verilator on the PATH"; ex
 
 nice -n 15 "$ROOT/tools/build_core.sh" "$id" --stage-only > "$cache/stage.log" 2>&1 || { tail -5 "$cache/stage.log"; echo "l2.sh: no stage"; exit 2; }
 stage="$ROOT/build/$id/stage"
-# the model runs in stage/host, as Vivado does (build_core.sh): a $readmemh path of the core's RTL that is relative resolves the same way in both
 rtl=()
 while IFS= read -r f; do rtl+=("$stage/cores/$id/$f"); done < <(python3 -I -c '
 import sys, tomllib

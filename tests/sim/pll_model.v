@@ -15,6 +15,7 @@ module pll_model;
     always @(posedge c0) if (count) n0 = n0 + 1;
     always @(posedge c1) if (count) n1 = n1 + 1;
     always @(posedge c2) if (count) n2 = n2 + 1;
+    initial begin #100000 $display("FAIL pll_model: no LOCKED in 100 us"); $finish; end
     initial begin
         #100 rst = 0;
         if (locked) early = 1;

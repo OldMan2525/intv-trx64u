@@ -49,7 +49,7 @@ if [ -z "$bit" ]; then
   # --init: timeout is PID 1 of the container otherwise, orphaned Vivado helpers stay zombies and Vivado waits for them after synthesis
   rc=0
   docker run --rm --init -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$ROOT:$ROOT" -w "$ROOT" "$image" nice -n 15 timeout 4h tools/build_core.sh "$id" || rc=$?
-  [ "$rc" != 124 ] || echo "build_local: timeout killed the build after 4 hours (exit 124); see build/$id/out/vivado.log" >&2
+  [ "$rc" != 124 ] || echo "build_local: timeout killed the build after 4 hours (exit 124); see build/$id/stage/host/build_$id/vivado.log (out/ is copied only after Vivado ends)" >&2
   [ "$rc" = 0 ] || exit "$rc"
   bit="build/$id/out/$id.bit"
   rm -rf "build/$id/entry"

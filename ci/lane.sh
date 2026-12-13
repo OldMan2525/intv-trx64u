@@ -35,7 +35,7 @@ case "$step" in
     rc=0
     docker run --rm --init -u "$(id -u):$(id -g)" -e HOME=/tmp -e TRX_CACHE="$cache" -v "$ROOT:$ROOT" -v "$cache:$cache" -w "$ROOT" "$image" \
       nice -n 15 timeout "$(( $(cfg vivado.timeout_minutes) - 5 ))m" tools/build_core.sh "$id" || rc=$?
-    [ "$rc" != 124 ] || say "timeout killed the build (exit 124)"
+    [ "$rc" != 124 ] || say "timeout killed the build (exit 124); Vivado's log: build/$id/stage/host/build_$id/vivado.log"
     [ "$rc" = 0 ] || die "tools/build_core.sh exited $rc (build/$id/out/vivado.log)"
     python3 -I "$CI_CODE/ci/bits.py" stage "$id" --build "$ROOT/build/$id/out" --to "${CI_VIVADO_OUT:?CI_VIVADO_OUT}" --entry "$ENTRY" ;;
   fetch)

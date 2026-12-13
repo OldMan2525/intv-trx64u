@@ -66,6 +66,12 @@ put_op = "intv.put_ecs"
 
 # ---- settings
 [[core_setting]]
+key = "Video system"
+values = ["NTSC (60 Hz)", "PAL-60 (60 Hz)", "PAL (50 Hz)"]
+when = "reset"
+apply = "intv.set_system"
+
+[[core_setting]]
 key = "ECS"
 values = ["Auto (by cartridge)", "On", "Off"]
 when = "reset"

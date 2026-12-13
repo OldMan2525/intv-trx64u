@@ -16,6 +16,7 @@
 #include "intv_regs.h"
 #include "ops_glue.h"
 #include "pad.h"
+#include "picture.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -78,13 +79,26 @@ static const char *const vsound_names[] = { "Clean", "Chip DAC (7-bit)" };
 static const char *const level_names[] = { "Off", "Half", "Normal", "Loud", "Loudest" };
 static const char *const joy_names[] = { "Normal", "Swapped" };    // Normal: C64 port 2 = player 1 (the left controller)
 static const char *const padmap_names[] = { "Default", "Custom" };
+// The video system of the host's outputs (HDMI and the A/V port): the Intellivision makes an NTSC picture, 59.93 frames a second, whatever is set
+// here; a 50 Hz output drops every sixth frame (scrolling judders), so NTSC is the default. picture_set_system takes the System Mode's number:
+// 0 PAL, 1 NTSC, 2 PAL-60, 3 NTSC-50 (picture.h).
+static const char *const vsys_names[] = { "NTSC (60 Hz)", "PAL-60 (60 Hz)", "PAL (50 Hz)" };
+static const int vsys_mode[3] = { 1, 2, 0 };
+static int op_set_system(CoreCtx *c, const OpArgs &a, OpOut &)
+{
+    int v = a.i(0);
+    picture_set_system(c, vsys_mode[v < 0 || v > 2 ? 0 : v]);
+    return OPE_OK;
+}
+static const ArgSpec vsys_arg[] = { ARG_INT("value", 0, 2) };
 static const RegBind b_ecs = { IV_CFG0, 0, 3, 0 };
 static const RegBind b_voice = { IV_CFG0, 2, 3, 0 };
 static const RegBind b_joy = { IV_CFG0, 4, 1, 0 };
 static const RegBind b_dac = { IV_CFG0, 5, 1, 0 };
 static const RegBind b_vlev = { IV_CFG1, 0, 7, 0 };
 static const RegBind b_elev = { IV_CFG1, 3, 7, 0 };
-static const Setting settings[7] = {
+static const Setting settings[8] = {
+    { "Video system", vsys_names, 3, 0, WHEN_RESET, "intv.set_system" },
     { "ECS", auto_names, 3, 0, WHEN_RESET, 0, &b_ecs, 0, 0 },
     { "Intellivoice", auto_names, 3, 0, WHEN_RESET, 0, &b_voice, 0, 0 },
     { "Voice sound", vsound_names, 2, 0, WHEN_LIVE, 0, &b_dac, 0, "audio" },
@@ -308,6 +322,7 @@ static const MediaSlot media[] = {
 static void iv_register(OpRegistry &r)
 {
     r.contributor("intv");
+    r.add_op("intv.set_system", vsys_arg, 1, op_set_system);
     r.add_op("intv.put_exec", rom_arg, 1, op_put_exec);
     r.add_op("intv.put_grom", rom_arg, 1, op_put_grom);
     r.add_op("intv.put_voice", rom_arg, 1, op_put_voice);
@@ -329,7 +344,7 @@ const CoreDesc intv_desc = {
     "Intellivision Settings",
     1,
     roms, 4,
-    settings, 7,
+    settings, 8,
     tasks, 5,
     filetypes, 5,
     media, 1,

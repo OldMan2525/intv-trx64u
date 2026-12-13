@@ -29,3 +29,15 @@ What went wrong or was unclear while making `cores/intv` in a fork of the CoreEx
    the container. Test the absolute path instead. Workaround: `--bit "$PWD/build/intv/out/intv.bit"`.
 
 **Confirmed:** with `docker run --init` (item 2) the same tree built in 19 min 38 s, WNS +0.212 ns.
+
+## From the first board test (v0.1.0, 2026-12-12)
+
+10. **The video outputs run at 50 Hz unless the core calls `picture_set_system`.** Nothing in the CoreExample or the SDK guide says
+    that the System Mode (and with it the HDMI rate and the A/V port's colour system) starts at PAL 50 for every core, and that an NTSC
+    machine has to set it (MultiCore's NES does it in its Console type setting). Our first build showed only 50 Hz in F5 > Display >
+    Picture and gave no picture on an NTSC 1702 monitor through the A/V port at 60 Hz. A `[video] system = "ntsc"` default in desc.toml,
+    or one line in the example, would save the next console core the round.
+11. **A USB mouse acts in the core's menu and in the game.** With a mouse plugged in, it moves the menu selection (baseset.cc says
+    menus are keys only, CFG_MENU_MOUSE_NAV never) and Centipede on the Intellivision core fired by itself. The core reads only the C64
+    joystick lines, the keyboard matrix and its two pad registers, so the mouse reaches one of those through the host. Is there a
+    way for a core without a mouse (`caps` without "mouse") to keep the mouse off its inputs?

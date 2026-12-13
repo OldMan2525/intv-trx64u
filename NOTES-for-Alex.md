@@ -41,3 +41,8 @@ What went wrong or was unclear while making `cores/intv` in a fork of the CoreEx
     menus are keys only, CFG_MENU_MOUSE_NAV never) and Centipede on the Intellivision core fired by itself. The core reads only the C64
     joystick lines, the keyboard matrix and its two pad registers, so the mouse reaches one of those through the host. Is there a
     way for a core without a mouse (`caps` without "mouse") to keep the mouse off its inputs?
+12. **The example's idle raster is fixed at 504 x 312 (PAL), so a core made from it stays at 50 Hz on the A/V port even after
+    `picture_set_system(NTSC)`.** av_rgb.v takes 60 Hz only below 288 lines (T259 D38), which MultiCore's ColecoVision and TI-99 rasters
+    (262 lines) know and the example does not say. After item 10 our F5 Picture offered the 60 Hz rows, but the 1702 still got a
+    50 Hz picture and the menu overlay was stretched with its top and bottom cut off. The Intellivision core now follows `vmode_sys`:
+    520 x 263 for NTSC and PAL-60, 504 x 312 for PAL and NTSC-50. The example's raster could do the same, or say it in its comment.

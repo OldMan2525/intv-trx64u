@@ -350,15 +350,20 @@ module layer2_intv (
     );
 
     // ---------------------------------------------------------------- the raster the host's scaler locks to
-    // 504 dots of 4 sys_clk, 312 lines, colour 0; not tied to the picture, never stops (MultiCore's null, NES, ZX and DDT cores)
+    // Colour 0, not tied to the picture, never stops. Its line count sets the outputs' rate (blocks/host/av_rgb.v: 60 Hz below 288 lines, MultiCore
+    // T259 D38): for the 60 Hz System Modes (1 NTSC, 2 PAL-60) the C64 NTSC VIC's 520 dots x 263 lines (59.8 Hz at sys_clk / 4), for the
+    // 50 Hz ones (0 PAL, 3 NTSC-50) the PAL VIC's 504 x 312. The app sets the System Mode from the core's "Video system" setting.
+    (* ASYNC_REG = "TRUE" *) reg [1:0] vm_a = 2'b00, vm_b = 2'b00;
+    wire       r60 = (vm_b == 2'd1) || (vm_b == 2'd2);
     reg [1:0] dph = 2'd0;
     reg [8:0] dx = 9'd0, dy = 9'd0;
     always @(posedge sys_clk) begin
+        vm_a <= vmode_sys; vm_b <= vm_a;
         dph <= dph + 2'd1;
         if (dph == 2'd3) begin
-            if (dx == 9'd503) begin
+            if (dx >= (r60 ? 9'd519 : 9'd503)) begin
                 dx <= 9'd0;
-                dy <= (dy == 9'd311) ? 9'd0 : dy + 9'd1;
+                dy <= (dy >= (r60 ? 9'd262 : 9'd311)) ? 9'd0 : dy + 9'd1;
             end else dx <= dx + 9'd1;
         end
     end

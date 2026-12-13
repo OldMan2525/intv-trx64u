@@ -23,6 +23,12 @@ module intv_mem #(
     output reg          ack = 1'b0,
     output reg  [15:0]  rdata = 16'd0,
     output reg  [15:0]  reqs = 16'd0,         // accesses (diagnostic)
+    // diagnostics, cleared while clr is high: the longest request-to-ack time in clk, and the reads that took more than 48 clk
+    // (one CPU cycle) and more than 90 clk (near the cartridge port's deadline of two CPU cycles, intv_bus.sv)
+    input  wire         clr,
+    output reg  [15:0]  lat_max = 16'd0,
+    output reg  [15:0]  n_slow = 16'd0,
+    output reg  [15:0]  n_late = 16'd0,
 
     input  wire         ui_clk,
     input  wire         ui_rst,
@@ -46,6 +52,17 @@ module intv_mem #(
     reg         dn_tgl = 1'b0;
     reg  [127:0] ui_line = 128'd0;              // ui_clk; stable when dn_tgl moves
     wire [2:0]  lane = r_addr[2:0];
+    reg  [15:0] lat = 16'd0;
+    always @(posedge clk) begin
+        if (!rdy && lat != 16'hFFFF) lat <= lat + 16'd1;
+        if (clr) begin lat_max <= 16'd0; n_slow <= 16'd0; n_late <= 16'd0; end
+        else if (!rdy && (dn_s[2] != dn_s[1])) begin
+            if (lat > lat_max) lat_max <= lat;
+            if (!r_we && lat > 16'd48 && n_slow != 16'hFFFF) n_slow <= n_slow + 16'd1;
+            if (!r_we && lat > 16'd90 && n_late != 16'hFFFF) n_late <= n_late + 16'd1;
+        end
+        if (rdy && req && !ack) lat <= 16'd0;
+    end
     always @(posedge clk) begin
         dn_s <= {dn_s[1:0], dn_tgl};
         ack <= 1'b0;

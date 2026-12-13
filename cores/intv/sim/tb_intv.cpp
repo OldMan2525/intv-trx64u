@@ -142,6 +142,7 @@ int main(int argc, char **argv)
     printf("STATUS %02x frames %u latest %02x seq %u overruns %u fb %08x/%08x, %.2f ms simulated\n", st, frames, lat, seq,
            rd(0x0C2) | (rd(0x0C3) << 8), base, stride, now / 1e9);
     bad += st & 0x01;                      // out of reset
+    printf("MEM_DIAG max %u clk, slow %u, late %u\n", rd(0x0E0) | (rd(0x0E1) << 8), rd(0x0E2) | (rd(0x0E3) << 8), rd(0x0E4) | (rd(0x0E5) << 8));
     bad += !(lat & 0x80);
     uint32_t b = base + (lat & 3) * stride;
     uint16_t c0 = px(b, 0, 0), c1 = px(b, 170, 4), c2 = px(b, 3, 100), c3 = px(b, 335, 209), c4 = px(b, 170, 100);

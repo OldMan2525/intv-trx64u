@@ -27,6 +27,8 @@
 //   0B8 LD_DATA  W    one byte to the loader at LD_ADDR; the write is acknowledged when the machine's clock took the byte before
 //   0BC-0BF CART_LEN RW the cartridge file's length (the finish reads it)
 //   0D0-0D3 CFG_LEN  RW the CFG file's length
+//   0E0-0E5 MEM_DIAG R the DDR2 memory port: 0E0-1 longest access (clk), 0E2-3 reads over 48 clk, 0E4-5 reads over 90 clk;
+//                     cleared while the machine is held in reset (a load, a reset)
 //   0F4-0F5 PAD1, 0F6-0F7 PAD2  RW the USB pads, 16 bit, the low byte latched, the high byte write commits both (bit n: desc.toml [pad] buttons[n])
 //   0C0 FB_LATEST R   b7 valid, b1:0 the buffer of the newest complete frame
 //   0C1 FRAME_SEQ R   8 bit counter that changes with every complete frame
@@ -77,7 +79,8 @@ module intv_regs #(
     output reg         ld_tgl = 1'b0,
     output reg  [27:0] ld_a = 28'd0,
     output reg  [7:0]  ld_d = 8'd0,
-    input  wire        ld_done_tgl
+    input  wire        ld_done_tgl,
+    input  wire [47:0] mem_diag            // intv_mem: {n_late, n_slow, lat_max} (machine clock; read for a look, not exact)
 );
     // the offsets of app/gateware.toml (TOML A), copied here by hand: a register moved there moves here
     localparam [11:0] R_IDENT_ID = 12'h000;
@@ -114,6 +117,8 @@ module intv_regs #(
     reg [31:0] ladr_r = 32'd0, clen_r = 32'd0, flen_r = 32'd0;
     reg [7:0]  p1lo = 8'd0, p2lo = 8'd0;
     reg [15:0] p1_r = 16'd0, p2_r = 16'd0;
+    (* ASYNC_REG = "TRUE" *) reg [47:0] md_a = 48'd0;
+    reg [47:0] md_b = 48'd0, md_q = 48'd0;
     reg [7:0]  e_a = 8'd0, e_b = 8'd0, e_q = 8'd0, f_a = 8'd0, f_b = 8'd0, f_q = 8'd0;
     // the loader's byte: a write waits (no ack) while the previous byte is still on its way
     reg        ld_pend = 1'b0, ld_busy = 1'b0, ld_ack = 1'b0;
@@ -156,6 +161,7 @@ module intv_regs #(
         i_a <= info;      i_b <= i_a; if (i_a == i_b) i_q <= i_b;
         s_a <= status;    s_b <= s_a; if (s_a == s_b) s_q <= s_b;
         cause <= cause | ev;
+        md_a <= mem_diag; md_b <= md_a; if (md_a == md_b) md_q <= md_b;
         e_a <= ld_err;    e_b <= e_a; if (e_a == e_b) e_q <= e_b;
         f_a <= ld_fmt;    f_b <= f_a; if (f_a == f_b) f_q <= f_b;
         ack_r <= 1'b0;
@@ -256,6 +262,12 @@ module intv_regs #(
                 R_LOAD_CFG_LEN + 12'd1: q <= flen_r[15:8];
                 R_LOAD_CFG_LEN + 12'd2: q <= flen_r[23:16];
                 R_LOAD_CFG_LEN + 12'd3: q <= flen_r[31:24];
+                12'h0E0: q <= md_q[7:0];
+                12'h0E1: q <= md_q[15:8];
+                12'h0E2: q <= md_q[23:16];
+                12'h0E3: q <= md_q[31:24];
+                12'h0E4: q <= md_q[39:32];
+                12'h0E5: q <= md_q[47:40];
                 R_PAD_PAD1: q <= p1_r[7:0];
                 R_PAD_PAD1 + 12'd1: q <= p1_r[15:8];
                 R_PAD_PAD2: q <= p2_r[7:0];

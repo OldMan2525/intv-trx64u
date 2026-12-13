@@ -6,9 +6,12 @@ What went wrong or was unclear while making `cores/intv` in a fork of the CoreEx
    (`file mkdir $bdir`), so every build starts with
    `CRITICAL WARNING: [Common 17-183] Failed to open handle build_intv/vivado.log ... directory not writable`, and `out/vivado.log`
    (which the script's error messages point to) does not exist. Fix: `mkdir -p "$st/host/$bd"` before the `vivado` call.
-2. **build_local.sh's `timeout 4h` killed the first build** on a home Ubuntu VM (synthesis finished after ~7 min, then nothing on the
-   console until the timeout at 240 min). No message says the timeout fired; the log just stops. A line on exit 124 would help, and
-   the 4 h limit should be configurable (trx64.toml or an option) for slow machines.
+2. **build_local.sh's `timeout 4h` killed the first build** (Ubuntu VM, 4 CPUs, 15 GB). The last console lines were the gt_hdmi IP's
+   own synthesis report, which looked like the core's synthesis had finished; in fact the top's synth_design never reported anything.
+   No message says the timeout fired. A line on exit 124 would help, and the 4 h limit should be an option for slow machines.
+8. **No progress on the console during a build_local.sh run.** `docker run` without `-t` gives Vivado a pipe, which it block-buffers, and
+   with item 1 there is no vivado.log either: after a kill the last few KB of output are lost and nothing shows where Vivado was.
+   `docker run -t` (or the log fix of item 1) would show it.
 3. **No RISC-V toolchain outside docker.** Checking the app without the build image (e.g. a session without a docker daemon): xPack
    riscv-none-elf-gcc 14 needs `MARCH=rv32im_zicsr_zifencei` (GCC >= 12 split zicsr out of the base ISA), otherwise
    `appsvc.cc: csrc mstatus: extension zicsr required`. appflags.mk could add `_zicsr` when the compiler needs it.

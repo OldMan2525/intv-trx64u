@@ -24,3 +24,8 @@ What went wrong or was unclear while making `cores/intv` in a fork of the CoreEx
    saying so in the generated file's header would save a lint round.
 7. **PLLE2_BASE missing from `sim/l2/unisim.v`** (only MMCME2_ADV and BUFG are modelled); the host top leaves PLLs free, so a core is
    likely to use one.
+9. **pack_core.sh refuses a relative `--bit`** (`tools/build_local.sh intv --bit build/intv/out/intv.bit` -> "--bit must lie inside
+   <repo> for the container"): line 37 tests the raw `$bit` against `$ROOT/*`, although line 34 has just made the absolute path for
+   the container. Test the absolute path instead. Workaround: `--bit "$PWD/build/intv/out/intv.bit"`.
+
+**Confirmed:** with `docker run --init` (item 2) the same tree built in 19 min 38 s, WNS +0.212 ns.

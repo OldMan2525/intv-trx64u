@@ -6,12 +6,12 @@ What went wrong or was unclear while making `cores/intv` in a fork of the CoreEx
    (`file mkdir $bdir`), so every build starts with
    `CRITICAL WARNING: [Common 17-183] Failed to open handle build_intv/vivado.log ... directory not writable`, and `out/vivado.log`
    (which the script's error messages point to) does not exist. Fix: `mkdir -p "$st/host/$bd"` before the `vivado` call.
-2. **build_local.sh's `timeout 4h` killed the first build** (Ubuntu VM, 4 CPUs, 15 GB). The last console lines were the gt_hdmi IP's
-   own synthesis report, which looked like the core's synthesis had finished; in fact the top's synth_design never reported anything.
-   No message says the timeout fired. A line on exit 124 would help, and the 4 h limit should be an option for slow machines.
-8. **No progress on the console during a build_local.sh run.** `docker run` without `-t` gives Vivado a pipe, which it block-buffers, and
-   with item 1 there is no vivado.log either: after a kill the last few KB of output are lost and nothing shows where Vivado was.
-   `docker run -t` (or the log fix of item 1) would show it.
+2. **build_local.sh hangs Vivado for ever at the end of synthesis (no `docker run --init`).** Twice on a home Ubuntu VM (4 CPUs, 15 GB):
+   the top's synth_design printed "Synthesis finished with 0 errors" and then nothing, with 0 % CPU and zombie processes, until the
+   `timeout 4h` killed it (no message says the timeout fired). In the container `nice` execs `timeout`, which becomes PID 1 and never
+   reaps orphaned children; Vivado's helper processes end as zombies and Vivado waits on them. The out-of-context synthesis of the same
+   core, with `vivado` itself as PID 1, finished in 7 minutes. Fix: `docker run --init ...` in tools/build_local.sh (and anywhere else
+   the scripts run Vivado under a wrapper in docker). A line on exit 124 would also help.
 3. **No RISC-V toolchain outside docker.** Checking the app without the build image (e.g. a session without a docker daemon): xPack
    riscv-none-elf-gcc 14 needs `MARCH=rv32im_zicsr_zifencei` (GCC >= 12 split zicsr out of the base ISA), otherwise
    `appsvc.cc: csrc mstatus: extension zicsr required`. appflags.mk could add `_zicsr` when the compiler needs it.

@@ -11,6 +11,7 @@
 # instantiates a module of a block (or any other file) names the extra source files in L2_EXTRA_SRC (space separated), e.g.
 # L2_EXTRA_SRC="build/<id>/stage/host/some_module.v" cores/<id>/sim/l2/l2.sh. The controls and the checks take the picture's width and the buffers
 # from app/desc.toml [video] and app/gateware.toml, so a core of another size keeps real controls.
+# The bench runs with stage/host as its working directory, as Vivado runs, so a relative $readmemh path of the core's RTL means the same in both.
 # Needs verilator (5.x) and a C++ compiler; nothing else. The id is the folder's: cores/<id>/sim/l2/l2.sh.
 #
 #   cores/<id>/sim/l2/l2.sh [<cache dir>]       default build/<id>/l2
@@ -24,6 +25,7 @@ command -v verilator > /dev/null || { echo "l2.sh: no verilator on the PATH"; ex
 
 nice -n 15 "$ROOT/tools/build_core.sh" "$id" --stage-only > "$cache/stage.log" 2>&1 || { tail -5 "$cache/stage.log"; echo "l2.sh: no stage"; exit 2; }
 stage="$ROOT/build/$id/stage"
+# the model runs in stage/host, as Vivado does (build_core.sh): a $readmemh path of the core's RTL that is relative resolves the same way in both
 rtl=()
 while IFS= read -r f; do rtl+=("$stage/cores/$id/$f"); done < <(python3 -I -c '
 import sys, tomllib
@@ -68,7 +70,7 @@ build() {   # build <obj dir> <layer2 file>
 }
 fails=0
 build "$cache/obj" "$stage/cores/$id/layer2_$id.v" || { tail -20 "$cache/obj.log"; echo "l2.sh: the bench does not build"; exit 2; }
-if nice -n 15 "$cache/obj/Vlayer2_$id" > "$cache/run.log" 2>&1; then
+if (cd "$stage/host" && nice -n 15 "$cache/obj/Vlayer2_$id") > "$cache/run.log" 2>&1; then
   sed 's/^/  /' "$cache/run.log"; echo "pass l2 $id: the board top runs, draws and freezes"
 else
   sed 's/^/  /' "$cache/run.log"; echo "FAIL l2 $id"; fails=1
@@ -90,7 +92,7 @@ control() {   # control <name> <run|build> <sed expression> <what it is>
     return
   fi
   if [ "$2" = build ]; then echo "FAIL l2 $id (control $1): $4 builds"; fails=1; return; fi
-  if nice -n 15 "$d/obj/Vlayer2_$id" > "$d/run.log" 2>&1; then
+  if (cd "$stage/host" && nice -n 15 "$d/obj/Vlayer2_$id") > "$d/run.log" 2>&1; then
     echo "FAIL l2 $id (control $1): $4 passes"; fails=1
   else
     echo "pass l2 $id (control $1): $4 fails ($(grep -c '^FAIL ' "$d/run.log") checks)"

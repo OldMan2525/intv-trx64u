@@ -354,8 +354,11 @@ module layer2_intv (
 
     // ---------------------------------------------------------------- the raster the host's scaler locks to
     // Colour 0, not tied to the picture, never stops. Its line count sets the outputs' rate (blocks/host/av_rgb.v: 60 Hz below 288 lines, MultiCore
-    // T259 D38): for the 60 Hz System Modes (1 NTSC, 2 PAL-60) the C64 NTSC VIC's 520 dots x 263 lines (59.8 Hz at sys_clk / 4), for the
-    // 50 Hz ones (0 PAL, 3 NTSC-50) the PAL VIC's 504 x 312. The app sets the System Mode from the core's "Video system" setting.
+    // T259 D38): 263 lines for the 60 Hz System Modes, 312 for the 50 Hz ones (0 PAL, 3 NTSC-50: the PAL VIC's 504 x 312). The outputs' frame
+    // rate follows this raster while the machine runs at its own 59.93 Hz (intv_pll), so a frame is dropped or shown twice each time the two
+    // drift one frame apart (a stutter in scrolling games): the line length is picked to match. NTSC (sys_clk 32,725,694 Hz): 519 dots,
+    // 59.937 Hz, one slip in about 5 minutes (520 dots, 59.83 Hz, slipped every 10 s); PAL-60 (32,765,152 Hz): 520 dots, 59.90 Hz.
+    // The app sets the System Mode from the core's "Video system" setting.
     (* ASYNC_REG = "TRUE" *) reg [1:0] vm_a = 2'b00, vm_b = 2'b00;
     wire       r60 = (vm_b == 2'd1) || (vm_b == 2'd2);
     reg [1:0] dph = 2'd0;
@@ -364,7 +367,7 @@ module layer2_intv (
         vm_a <= vmode_sys; vm_b <= vm_a;
         dph <= dph + 2'd1;
         if (dph == 2'd3) begin
-            if (dx >= (r60 ? 9'd519 : 9'd503)) begin
+            if (dx >= (vm_b == 2'd1 ? 9'd518 : vm_b == 2'd2 ? 9'd519 : 9'd503)) begin
                 dx <= 9'd0;
                 dy <= (dy >= (r60 ? 9'd262 : 9'd311)) ? 9'd0 : dy + 9'd1;
             end else dx <= dx + 9'd1;

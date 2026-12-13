@@ -279,13 +279,15 @@ module layer2_intv (
     wire [15:0] fb_over, pad1, pad2;
     wire [27:0] ld_a;
     wire        ld_tgl, ld_done_tgl;
+    wire [47:0] mem_diag;
+    wire        m_clr;
     intv_regs #(.ID(32'h56544E49), .GEOM_LINES(16'd210), .PIX_W(16'd336)) regs (     // ID "INTV", byte 0 first
         .clk(cpu_clk), .we(cw_we), .re(cw_re), .addr(cw_addr), .wdata(cw_wdata), .rdata(cw_rdata), .ack(cw_ack), .irq(cw_irq),
         .build(usr_access), .ddr_cal(ddr_cal), .px_we(px_we), .px_re(px_re), .px_rdata(px_rdata),
         .ev_vsync(px_ev_vsync), .ev_flip(px_ev_flip), .ctrl(ctrl), .status(status), .info(frames),
         .fb_latest(fb_latest), .fb_seq(fb_seq), .fb_over(fb_over), .fb_base(fb_base), .fb_stride(fb_stride),
         .cfg0(cfg0), .cfg1(cfg1), .ld_err(ld_err), .ld_fmt(ld_fmt), .ld_ctrl(ld_ctrl), .cart_len(cart_len), .cfg_len(cfg_len),
-        .pad1(pad1), .pad2(pad2), .ld_tgl(ld_tgl), .ld_a(ld_a), .ld_d(ld_d), .ld_done_tgl(ld_done_tgl)
+        .pad1(pad1), .pad2(pad2), .ld_tgl(ld_tgl), .ld_a(ld_a), .ld_d(ld_d), .ld_done_tgl(ld_done_tgl), .mem_diag(mem_diag)
     );
 
     // the drive and GCR windows: nothing behind them, they answer at once with 0 (a stray access is no bus timeout)
@@ -323,8 +325,9 @@ module layer2_intv (
     );
 
     // the Pocket's SRAM of the upstream design, 128K x 16 words in the DDR2 at 0x01000000 through the port c_*
+    assign m_clr = status[0];             // the machine in reset: a load or a reset starts the counts again
     intv_mem #(.BASE(32'h01000000)) mem (
-        .clk(iclk), .req(m_req), .we(m_we), .addr(m_addr), .wdata(m_wdata), .be(m_be), .rdy(m_rdy), .ack(m_ack), .rdata(m_rdata), .reqs(),
+        .clk(iclk), .req(m_req), .we(m_we), .addr(m_addr), .wdata(m_wdata), .be(m_be), .rdy(m_rdy), .ack(m_ack), .rdata(m_rdata), .reqs(), .clr(m_clr), .lat_max(mem_diag[15:0]), .n_slow(mem_diag[31:16]), .n_late(mem_diag[47:32]),
         .ui_clk(ui_clk), .ui_rst(ui_rst), .c_addr(c_addr), .c_cmd(c_cmd), .c_en(c_en), .c_rdy(c_rdy),
         .c_wdf_data(c_wdf_data), .c_wdf_mask(c_wdf_mask), .c_wdf_wren(c_wdf_wren), .c_rd_data(c_rd_data), .c_rd_valid(c_rd_valid)
     );

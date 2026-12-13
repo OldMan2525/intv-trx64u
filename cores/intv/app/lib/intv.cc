@@ -295,7 +295,18 @@ static const char *slot_spec(CoreCtx *c, int)
 static int slot_mount(CoreCtx *c, int, const char *spec, char *msg, int msglen) { return cart_load(c, spec, msg, msglen); }
 static int slot_eject(CoreCtx *c, int, char *msg, int msglen) { return cart_eject(c, msg, msglen); }
 static const MountSlots mount_slots = { 1, slot_names, slot_spec, slot_mount, slot_eject };
-static const char *cart_name(CoreCtx *c) { IntvState *st = iv_state(c); return st->cart && st->cart_name[0] ? st->cart_name : 0; }
+// The cartridge row of the menu shows the name and, for the board tests of this version, the DDR2 memory port's diagnostics (intv_regs 0E0-0E5):
+// the longest access in machine clocks, then the reads slower than one CPU cycle and the reads near the cartridge port's deadline (late > 0: the
+// machine read a word that had not arrived yet).
+static const char *cart_name(CoreCtx *c)
+{
+    static char line[96];
+    IntvState *st = iv_state(c);
+    unsigned mx = c->io->rd(0x0E0) | (c->io->rd(0x0E1) << 8), sl = c->io->rd(0x0E2) | (c->io->rd(0x0E3) << 8);
+    unsigned lt = c->io->rd(0x0E4) | (c->io->rd(0x0E5) << 8);
+    snprintf(line, sizeof(line), "%s [mem %u/%u/%u]", st->cart && st->cart_name[0] ? st->cart_name : "none", mx, sl, lt);
+    return line;
+}
 
 static const OpBind file_bind[] = { B_FILE("path") };
 static const FileAction cart_actions[] = { { "Run cartridge", "intv.cart_load", file_bind, 1, true, 0, 0 } };

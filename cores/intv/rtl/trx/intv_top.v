@@ -158,7 +158,7 @@ module intv_top #(
         end
         if (sub == 4'd0 || sub == 4'd6) dotst <= 1'b1;     // two dots a pixel clock, the first one clock after ce_pix
         vb_q <= vblank;
-        if (vblank && !vb_q) frames <= frames + 32'd1;
+        if (vblank && !vb_q && live) frames <= frames + 32'd1;      // frames the machine ran (not while frozen)
     end
 
     // ------------------------------------------------------------------ the sound: a new sample every 1,024 clk (42 kHz)

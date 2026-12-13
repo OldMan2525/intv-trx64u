@@ -48,6 +48,12 @@ PY
     done < <(git ls-files '*FROM' | grep -E '(^|/)FROM$')
     step "tools/new_core.py (the new core owns its copies of the example's RTL and bench)"
     python3 -I tests/tools/test_new_core.py || bad "tools/new_core.py"
+    step "the local build scripts (fake vivado and docker)"
+    bash tests/tools/test_build_scripts.sh || bad "tests/tools/test_build_scripts.sh"
+    if command -v verilator > /dev/null && command -v iverilog > /dev/null; then
+      step "the PLLE2_BASE model of unisim.v"
+      bash tests/sim/pll_model.sh || bad "tests/sim/pll_model.sh"
+    fi
     step "syntax"
     while IFS= read -r f; do python3 -m py_compile "$f" 2>&1 || bad "$f"; done < <(git ls-files '*.py')
     while IFS= read -r f; do bash -n "$f" || bad "$f"; done < <(git ls-files '*.sh')

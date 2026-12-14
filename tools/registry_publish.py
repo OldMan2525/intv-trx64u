@@ -10,7 +10,8 @@ published release goes to the registry by a pull request from the maintainer's o
    Nothing is added to the release or changed in it.
 2. cores/<id>.toml of the registry (tools/registry_entry.py toml); with REGISTRY_SSH_KEY (a private key, from a secret) also
    cores/<id>.toml.sig: `ssh-keygen -Y sign -n trx64u-mc-registry` (the registry checks it against its maintainers.toml).
-3. With REGISTRY_TOKEN (a token of the maintainer's account: contents and pull requests on his fork of the registry): his fork of
+3. With REGISTRY_TOKEN (a classic token of the maintainer's account, scope public_repo: a fine-grained token cannot open a pull request in
+   a repository of another owner): his fork of
    [registry] repository (made when missing, its default branch brought up to the registry's), a branch entry-<id>-<version>, the two files,
    and the pull request against the registry. Without REGISTRY_TOKEN it stops red. --dry-run DIR writes the files to DIR and sends nothing.
 """
@@ -73,12 +74,9 @@ def sign(path):
     return path + ".sig"
 
 
-def pull_request(e, files):
-    token = os.environ.get("REGISTRY_TOKEN", "")
-    if not token:
-        die("no REGISTRY_TOKEN (a token of the maintainer's account; docs/upstream/registry.md)")
-    reg = trx64cfg.load(strict=True)[0]["registry"]["repository"]
-    api = ghrel.Api(reg, token=token)
+def fork_ready(api, reg):
+    """The maintainer's fork of the registry `reg` (made when missing, its default branch brought up to the registry's):
+    (login of the token, default branch, the registry's head sha, the fork's name)."""
     me = api.call("GET", "user")["login"]
     base = api.call("GET", "repos/%s" % reg)["default_branch"]
     fork = "%s/%s" % (me, reg.split("/")[1])
@@ -90,11 +88,26 @@ def pull_request(e, files):
             time.sleep(5)
     api.call("POST", "repos/%s/merge-upstream" % fork, {"branch": base})
     head = api.call("GET", "repos/%s/git/ref/heads/%s" % (reg, base))["object"]["sha"]
-    branch = re.sub(r"[^A-Za-z0-9._-]", "-", "entry-%s-%s" % (e["id"], e["version"]))
+    return me, base, head, fork
+
+
+def reset_branch(api, fork, branch, head):
+    """The branch of the fork at `head` (made, or moved there)."""
     if api.call("GET", "repos/%s/git/ref/heads/%s" % (fork, branch)):
         api.call("PATCH", "repos/%s/git/refs/heads/%s" % (fork, branch), {"sha": head, "force": True})
     else:
         api.call("POST", "repos/%s/git/refs" % fork, {"ref": "refs/heads/" + branch, "sha": head})
+
+
+def pull_request(e, files):
+    token = os.environ.get("REGISTRY_TOKEN", "")
+    if not token:
+        die("no REGISTRY_TOKEN (a classic token of the maintainer's account, scope public_repo; docs/upstream/registry.md)")
+    reg = trx64cfg.load(strict=True)[0]["registry"]["repository"]
+    api = ghrel.Api(reg, token=token)
+    me, base, head, fork = fork_ready(api, reg)
+    branch = re.sub(r"[^A-Za-z0-9._-]", "-", "entry-%s-%s" % (e["id"], e["version"]))
+    reset_branch(api, fork, branch, head)
     for dest, src in files:
         cur = api.call("GET", "repos/%s/contents/%s?ref=%s" % (fork, dest, branch))
         body = {"message": "%s %s: %s" % (e["id"], e["version"], dest), "branch": branch,

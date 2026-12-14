@@ -29,8 +29,8 @@ approvers = []
 release = ""
 
 [registry]
-# T239.4.5: the release workflow writes the core's registry entry and opens the pull request. Off until the registry repository exists.
+# T239.4.5: a v* tag writes the core's registry entry and opens the pull request. tools/register.py sets publish and maintainer once.
 publish = false
-repository = "Jondalar/TRX64U-MC-CoreRegistry"
+repository = "trx64-mc/registry"
 maintainer = ""
 state = "experimental"

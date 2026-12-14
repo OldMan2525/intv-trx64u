@@ -45,8 +45,8 @@ DEFAULTS = {
         "release": "",                    # empty = sdk.pin; else an SDK release that overrides the pin (testing a newer SDK)
     },
     "registry": {
-        "publish": False,                 # T239.4.5: off until the registry repository exists
-        "repository": "Jondalar/TRX64U-MC-CoreRegistry",
+        "publish": False,                 # T239.4.5: on after tools/register.py (docs/upstream/registry.md)
+        "repository": "trx64-mc/registry",
         "maintainer": "",                 # GitHub login of the maintainer
         "state": "experimental",          # maintained | experimental | orphaned (T239.4 D14)
     },

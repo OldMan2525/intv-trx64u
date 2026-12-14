@@ -18,6 +18,8 @@ is not shown), sets the secrets `REGISTRY_TOKEN` and `REGISTRY_SSH_KEY` and the 
 `[registry] publish = true` and `maintainer = <your login>` in `trx64.toml` (commit that), starts the workflow
 `.github/workflows/registry-register.yml` and deletes the private key from your machine. It refuses to run in the example itself.
 
+The workflow reads the pushed `trx64.toml`, so commit and push the change first: the script stops and says so when the file on GitHub differs, and you start the workflow yourself with `gh workflow run registry-register.yml`.
+
 The workflow (`tools/registry_register.py`) forks the registry into your account when you have no fork and opens a pull request that adds a
 `[[maintainer]]` table to the registry's `maintainers.toml`: your login (the token's), your core ids (`cores/<id>/core.toml` of every id in
 `[fork] cores`) and the public key. The table is code-owned: the registry's team reviews and merges it. A re-run reuses the open pull
@@ -59,10 +61,12 @@ come from you.
 
 ## Renew a key or a token
 
-Run `python3 tools/register.py` again. It makes a new key and asks for a new token, replaces the secrets and the variable and starts the
-registration workflow. A changed key reaches the registry as a pull request that replaces the key in your table (the team merges it); a
-key you did not change is left alone. A lost or leaked key: run the script, and tell the team to take the old table's key out if the
-leak matters before the merge. Taking your table out of `maintainers.toml` ends way 2.
+Run `python3 tools/register.py` again. It always makes a new key and asks for a new token, replaces the secrets and the variable, and
+starts the registration workflow (once `trx64.toml` is pushed). From that moment your repository signs with the new key, but the registry
+still holds the old one: the workflow opens a pull request that replaces the key in your table, and until the team merges it, way 2 is off
+and your entries wait for the team (way 1). A renewed token alone needs no merge, but the script makes a new key too; when the workflow
+finds your table with the same cores and key, it opens nothing. A lost or leaked key: run the script, and tell the team if the leak matters
+before the merge. Taking your table out of `maintainers.toml` ends way 2.
 
 ## Settings
 

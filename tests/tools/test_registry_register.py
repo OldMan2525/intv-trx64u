@@ -10,6 +10,8 @@
   R4  core ids are read from cores/<id>/core.toml of [fork] cores
   R5  with a fake GitHub: fork made, branch register-<login> written, the pull request opened once; a re-run keeps it, rewrites the branch
   R6  a login already registered with the same values opens nothing
+  R8  a header with a trailing comment counts, in maintainers.toml and in trx64.toml
+  R9  the token's scopes: public_repo or repo pass, others and none do not
   R7  trx64.toml: publish and maintainer are set, comments stay, a missing key or section is added
 """
 import base64
@@ -75,7 +77,8 @@ class Fake:
         if path.startswith("repos/Bob/registry/git/refs"):
             self.branch["reg"] = body.get("sha")
             return {}
-        if path.startswith("repos/trx64-mc/registry/contents/maintainers.toml"):
+        if path.startswith("repos/Bob/registry/contents/maintainers.toml") and method == "GET":
+            assert path.endswith("?ref=register-Bob"), path
             return {"content": base64.b64encode(self.maint.encode()).decode(), "sha": "s1"}
         if path.startswith("repos/Bob/registry/contents/maintainers.toml"):
             self.branch["text"] = base64.b64decode(body["content"]).decode()
@@ -138,5 +141,14 @@ check(register.set_registry_keys("[fork]\n", "bob").endswith('[registry]\npublis
 check(trx64cfg.toml_loads(register.set_registry_keys(toml, "bob"))["registry"]["publish"] is True, "R7 result parses")
 check(register.token_url("o/r").startswith("https://github.com/settings/tokens/new?scopes=public_repo&description="), "R7 token page asks scope public_repo")
 
+# R8
+c = rr.add_maintainer('[[maintainer]]   # bob\nlogin = "bob"\ncores = ["a1"]\nkey = "%s"\n' % KEY, "carol", ["c1"], KEY2)
+check(rr.find(c, "bob") == (["a1"], KEY) and rr.find(c, "carol") and refused(rr.add_maintainer, c, "bob", ["a1"], KEY), "R8 [[maintainer]] # comment is a table")
+check(rr.replace_maintainer(c, "bob", ["a1", "a2"], KEY).startswith('[[maintainer]]   # bob\nlogin = "bob"\ncores = ["a1", "a2"]'), "R8 and is replaced")
+n8 = register.set_registry_keys('[registry] # the registry\nstate = "maintained"\n', "bob")
+check(n8 == '[registry] # the registry\npublish = true\nmaintainer = "bob"\nstate = "maintained"\n', "R8 [registry] # comment is the table")
+# R9
+check(register.scopes_ok("public_repo") and register.scopes_ok("gist, repo") and register.scopes_ok("read:org,public_repo"), "R9 public_repo or repo pass")
+check(not register.scopes_ok("") and not register.scopes_ok(None) and not register.scopes_ok("gist, read:org") and not register.scopes_ok("repo_deployment"), "R9 other scopes fail")
 print("%d failed" % fails if fails else "all passed")
 sys.exit(1 if fails else 0)

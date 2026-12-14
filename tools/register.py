@@ -15,6 +15,7 @@ your own fork (or copy) of the example; it needs the GitHub CLI `gh`, logged in,
 7. deletes the private key from your machine. A lost key is replaced by running this script again.
 """
 import getpass
+import json
 import os
 import re
 import shutil
@@ -22,18 +23,19 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
+import urllib.request
 import webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "ci"))
-import ghrel  # noqa: E402
 import registry_register  # noqa: E402
 import trx64cfg  # noqa: E402
 
 THE_EXAMPLE = ("trx64-mc/core-example", "jondalar/trx64u-mc-coreexample")
 WORKFLOW = "registry-register.yml"
+REGISTRY_HEADER = re.compile(r"^\s*\[registry\]\s*(#.*)?$")
 
 
 def die(msg):
@@ -41,7 +43,7 @@ def die(msg):
 
 
 def gh(args, stdin=None, check=True):
-    r = subprocess.run(["gh"] + args, input=stdin, capture_output=True, text=True)
+    r = subprocess.run(["gh"] + args, input=stdin, capture_output=True, text=True, cwd=ROOT)
     if check and r.returncode != 0:
         die("gh %s: %s" % (" ".join(args[:2]), r.stderr.strip() or r.stdout.strip()))
     return r
@@ -50,7 +52,7 @@ def gh(args, stdin=None, check=True):
 def set_registry_keys(text, maintainer):
     """trx64.toml's text with publish = true and maintainer = "<login>" in [registry]; comments and every other line stay."""
     lines = text.splitlines(keepends=True)
-    start = next((n for n, ln in enumerate(lines) if ln.strip() == "[registry]"), None)
+    start = next((n for n, ln in enumerate(lines) if REGISTRY_HEADER.match(ln)), None)
     if start is None:
         return text + ("" if text.endswith("\n") or not text else "\n") + '\n[registry]\npublish = true\nmaintainer = "%s"\n' % maintainer
     end = next((n for n in range(start + 1, len(lines)) if lines[n].lstrip().startswith("[")), len(lines))
@@ -65,6 +67,21 @@ def set_registry_keys(text, maintainer):
             lines.insert(at, v)
             at += 1
     return "".join(lines)
+
+
+def scopes_ok(header):
+    """The X-OAuth-Scopes header of a classic token: public_repo, or repo (which holds it), is among the scopes."""
+    have = {s.strip() for s in (header or "").split(",")}
+    return "public_repo" in have or "repo" in have
+
+
+def whoami(token):
+    """(login, X-OAuth-Scopes header) of a token, from GET /user."""
+    base = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+    req = urllib.request.Request(base + "/user", headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                                                          "User-Agent": "trx64-core-register"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)["login"], r.headers.get("X-OAuth-Scopes", "")
 
 
 def token_url(repo):
@@ -101,11 +118,13 @@ def main(argv):
         if not token:
             die("no token")
         try:
-            who = ghrel.Api("trx64-mc/registry", token=token).call("GET", "user")["login"]
-        except ghrel.Error:
+            who, scopes = whoami(token)
+        except (OSError, ValueError, KeyError):
             die("GitHub does not accept that token")
         if who.lower() != login.lower():
             die("the token is of %s, `gh` is logged in as %s" % (who, login))
+        if not scopes_ok(scopes):
+            die("the token has the scopes %r: public_repo is missing. Make a classic token with the scope public_repo." % scopes)
         gh(["secret", "set", "REGISTRY_TOKEN", "--repo", repo], stdin=token)
         gh(["secret", "set", "REGISTRY_SSH_KEY", "--repo", repo], stdin=priv)
         gh(["variable", "set", "REGISTRY_SSH_PUB", "--repo", repo, "--body", pub])
@@ -117,6 +136,12 @@ def main(argv):
         with open(p, "w") as f:
             f.write(new)
     print("register: trx64.toml [registry] publish = true, maintainer = %s: commit and push it (git add trx64.toml)" % login)
+    pushed = gh(["api", "-H", "Accept: application/vnd.github.raw", "repos/%s/contents/trx64.toml" % repo], check=False)
+    if pushed.returncode != 0 or pushed.stdout != new:
+        print("register: trx64.toml here differs from the one in %s on GitHub, and the workflow reads the pushed one (the cores and the settings)." % repo)
+        print("          Commit and push trx64.toml, then run: gh workflow run %s --repo %s" % (WORKFLOW, repo))
+        print("          (or run this script again: it sees the pushed file and starts the workflow; it makes a new key then.)")
+        return 0
     if gh(["workflow", "run", WORKFLOW, "--repo", repo], check=False).returncode != 0:
         gh(["workflow", "enable", WORKFLOW, "--repo", repo], check=False)
         r = gh(["workflow", "run", WORKFLOW, "--repo", repo], check=False)

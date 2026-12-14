@@ -31,6 +31,7 @@ KEY_RE = re.compile(r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ss
 MAINTAINERS = "maintainers.toml"
 
 _HEADER = re.compile(r"^\s*\[")
+_MAINTAINER_HEADER = re.compile(r"^\s*\[\[maintainer\]\]\s*(#.*)?$")
 _LOGIN = re.compile(r'^\s*login\s*=\s*"([^"]*)"\s*(#.*)?$')
 
 
@@ -80,7 +81,7 @@ def _blocks(text):
                     if g:
                         login = g.group(1)
                 out.append((login, start, n))
-            start = n if ln.strip() == "[[maintainer]]" else None
+            start = n if _MAINTAINER_HEADER.match(ln) else None
     return out, lines
 
 
@@ -153,14 +154,14 @@ def open_pull_request(api, reg, me, branch):
 def run(api, reg, cores, key, repo):
     """Registration of the token's account at `reg`. Returns (url of the pull request or None, what was done)."""
     me, base, head, fork = registry_publish.fork_ready(api, reg)
-    cur = api.call("GET", "repos/%s/contents/%s?ref=%s" % (reg, MAINTAINERS, base))
-    text = base64.b64decode(cur["content"]).decode("utf-8") if cur else ""
-    new, action = register(text, me, cores, key)
     branch = "register-" + me
     old = open_pull_request(api, reg, me, branch)
+    registry_publish.reset_branch(api, fork, branch, head)
+    cur = api.call("GET", "repos/%s/contents/%s?ref=%s" % (fork, MAINTAINERS, branch))
+    text = base64.b64decode(cur["content"]).decode("utf-8") if cur else ""
+    new, action = register(text, me, cores, key)
     if action == "unchanged":
         return (old or {}).get("html_url"), "%s is in %s with these cores and this key already: nothing to do" % (me, MAINTAINERS)
-    registry_publish.reset_branch(api, fork, branch, head)
     put = {"message": "%s: %s %s" % (MAINTAINERS, action, me), "branch": branch, "content": base64.b64encode(new.encode()).decode()}
     if cur:
         put["sha"] = cur["sha"]

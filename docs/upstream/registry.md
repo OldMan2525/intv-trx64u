@@ -27,17 +27,19 @@ request.
 
 ## Every `v*` tag publishes by itself
 
-With `[registry] publish = true`, the push of a tag `v<x.y.z>` runs the job `registry` after the pre-release
-(`tools/registry_publish.py <tag>`):
+With `[registry] publish = true`, the push of a tag `v<x.y.z>` runs, after the pre-release, the job `registry` of `pipeline.yml`. It does
+not hold the publish code: it calls the registry's one reusable workflow,
+`trx64-mc/registry/.github/workflows/publish-entry.yml`, pinned to a commit. The code lives in the registry; a fork changes nothing but
+its secrets and `trx64.toml`. The job `registry_config` reads `[registry]` (publish, maintainer, and with `state = "maintained"` every
+core of `[fork] cores` as maintained) and hands it to the call.
 
-1. It downloads the published pre-release and checks every file against `SHA256SUMS` and the entry (`registry-entry.json`) against the
-   `.cor`. A draft or a mismatch gives no entry. Nothing is added to the release.
-2. It writes `cores/<id>.toml` (`tools/registry_entry.py toml`) and signs it with `REGISTRY_SSH_KEY`
-   (`ssh-keygen -Y sign -n trx64u-mc-registry`, which writes `cores/<id>.toml.sig`).
-3. With `REGISTRY_TOKEN` it forks the registry when needed, brings the fork up to date, writes the files on a branch
-   `entry-<id>-<version>` and opens the pull request.
-
-`python3 tools/registry_publish.py <tag> --dry-run DIR` does 1 and 2 and writes the files to `DIR`; it sends nothing.
+The registry's workflow reads the published pre-release, downloads every `.cor`, checks it against GitHub's digest and `SHA256SUMS`, writes
+`cores/<id>.toml` from the `.cor`'s manifest (id, name, version, IDCODE; the part from the IDCODE; URL, size and SHA-256 from the asset),
+runs the registry's own checks, signs the entries with `REGISTRY_SSH_KEY`, forks the registry into your account with `REGISTRY_TOKEN`
+when needed and opens the pull request. The pre-release carries no `registry-entry.json` any more. The call passes the secrets by name
+(`REGISTRY_APP_KEY`, `REGISTRY_TOKEN`, `REGISTRY_SSH_KEY`) and the variable `REGISTRY_APP_ID` as an input: `secrets: inherit` does not
+reach a workflow of another owner. Its inputs and the registry's own rules are in the registry's README, "Publish from your release
+workflow". To follow a newer version of the workflow, change the commit in the `uses:` line.
 
 ## What lands in the registry, and the two ways
 
@@ -75,10 +77,11 @@ before the merge. Taking your table out of `maintainers.toml` ends way 2.
 | `publish` | `true` once registered: a `v*` tag opens the entry's pull request. `tools/register.py` sets it. |
 | `repository` | `trx64-mc/registry` |
 | `maintainer` | your GitHub login, as the registry's `maintainers.toml` names you. `tools/register.py` sets it. |
-| `state` | `maintained`, `experimental` or `orphaned` |
+| `state` | `maintained` (every core of `[fork] cores` is passed as maintained) or `experimental`; `orphaned` is the registry's |
 
 | Name | Kind | Set by |
 |---|---|---|
 | `REGISTRY_TOKEN` | secret | `tools/register.py` |
 | `REGISTRY_SSH_KEY` | secret | `tools/register.py` |
-| `REGISTRY_SSH_PUB` | variable | `tools/register.py` |
+| `REGISTRY_SSH_PUB` | variable | `tools/register.py` (the registration workflow) |
+| `REGISTRY_APP_ID`, `REGISTRY_APP_KEY` | variable, secret | only for an organization's GitHub App; a personal maintainer leaves them empty |

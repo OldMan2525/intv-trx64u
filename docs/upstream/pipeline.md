@@ -10,7 +10,7 @@ in a workflow.
 |---|---|
 | push to any branch | the matrix |
 | push to a branch of `[releases] publish_refs` (default `main`) | the matrix, then the pre-release of each core |
-| push of a tag `v<x.y.z>` | the matrix, the pre-release `<core>-v<x.y.z>`, the registry step when it is on |
+| push of a tag `v<x.y.z>` | the matrix, the pre-release `<core>-v<x.y.z>`, the call of the registry's publish workflow when it is on |
 | pull request from a foreign fork | the matrix on GitHub's runners, Vivado host `none`, no secrets |
 | pull request from a branch of this repository | nothing (the push's run covers it) |
 | a push of only `*.md`, `docs/`, `.claude/` | nothing |
@@ -32,7 +32,7 @@ One run per ref at a time; a newer push waits for the older run.
 | emu | GitHub, emulator image | per core: the `.cor`'s app in ue2emu (identified, started, menu opened and closed) |
 | summary | GitHub | the table of results |
 
-`pipeline.yml` adds the keeper of the rented server, the pre-release ([releases.md](releases.md)), the registry step
+`pipeline.yml` adds the keeper of the rented server, the pre-release ([releases.md](releases.md)), the registry call
 ([registry.md](registry.md); the registration is its own workflow, `registry-register.yml`) and the result.
 
 ## Bitstream keys
@@ -108,7 +108,7 @@ pinned by its commit.
 |---|---|---|
 | `BUILDS_TOKEN` | secret | `[releases] repository` names another repository |
 | `HCLOUD_TOKEN`, `EPH_APP_KEY`, `EPH_APP_ID` (variable) | secret, variable | Vivado host `ephemeral` |
-| `REGISTRY_TOKEN` (a classic `public_repo` token), `REGISTRY_SSH_KEY` | secret | the registry step and the registration; set by `tools/register.py` |
+| `REGISTRY_TOKEN` (a classic `public_repo` token), `REGISTRY_SSH_KEY` | secret | the registry call and the registration; set by `tools/register.py` |
 | `REGISTRY_SSH_PUB` | variable | the registration workflow; set by `tools/register.py` |
 
 The job token (`contents: write`) makes the releases of this repository.

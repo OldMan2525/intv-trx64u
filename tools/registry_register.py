@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The registration of a maintainer at the registry (MultiCore T239.4.5 D12): a pull request that adds him to the registry's
-maintainers.toml, so that the entries his `v*` tags sign (tools/registry_publish.py) merge by themselves (way 2). The registry's team
+maintainers.toml, so that the entries his `v*` tags sign (the registry's workflow publish-entry.yml, called from the pipeline) merge by themselves (way 2). The registry's team
 reviews and merges it: maintainers.toml is a code-owned file.
 
     python3 tools/registry_register.py          (the workflow .github/workflows/registry-register.yml runs it; tools/register.py starts it)
@@ -17,12 +17,12 @@ import base64
 import os
 import re
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ci"))
 import ghrel  # noqa: E402
-import registry_publish  # noqa: E402
 import trx64cfg  # noqa: E402
 
 LOGIN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
@@ -40,8 +40,8 @@ class Error(Exception):
 
 
 def core_ids(cfg=None):
-    """The ids this repository publishes: the id in cores/<id>/core.toml of every id of [fork] cores (what tools/registry_entry.py
-    writes into an entry is the .cor manifest's id, built from that file)."""
+    """The ids this repository publishes: the id in cores/<id>/core.toml of every id of [fork] cores (the id of the .cor's
+    manifest, which the registry's publish workflow turns into the entry, is built from that file)."""
     cfg = cfg or trx64cfg.load(strict=True)[0]
     ids = []
     for c in cfg["fork"]["cores"]:
@@ -137,6 +137,31 @@ def register(text, login, cores, key):
     return replace_maintainer(text, login, cores, key), "updated"
 
 
+def fork_ready(api, reg):
+    """The maintainer's fork of the registry `reg` (made when missing, its default branch brought up to the registry's):
+    (login of the token, default branch, the registry's head sha, the fork's name)."""
+    me = api.call("GET", "user")["login"]
+    base = api.call("GET", "repos/%s" % reg)["default_branch"]
+    fork = "%s/%s" % (me, reg.split("/")[1])
+    if not api.call("GET", "repos/%s" % fork):
+        api.call("POST", "repos/%s/forks" % reg, {"default_branch_only": True})
+        for _ in range(30):
+            if api.call("GET", "repos/%s/git/ref/heads/%s" % (fork, base)):
+                break
+            time.sleep(5)
+    api.call("POST", "repos/%s/merge-upstream" % fork, {"branch": base})
+    head = api.call("GET", "repos/%s/git/ref/heads/%s" % (reg, base))["object"]["sha"]
+    return me, base, head, fork
+
+
+def reset_branch(api, fork, branch, head):
+    """The branch of the fork at `head` (made, or moved there)."""
+    if api.call("GET", "repos/%s/git/ref/heads/%s" % (fork, branch)):
+        api.call("PATCH", "repos/%s/git/refs/heads/%s" % (fork, branch), {"sha": head, "force": True})
+    else:
+        api.call("POST", "repos/%s/git/refs" % fork, {"ref": "refs/heads/" + branch, "sha": head})
+
+
 def body(login, cores, key, how, repo):
     return ("Registration of `%s` as a maintainer, opened by the registration workflow of `%s`.\n\n"
             "- cores: %s\n- key: `%s`\n- %s\n\n"
@@ -153,10 +178,10 @@ def open_pull_request(api, reg, me, branch):
 
 def run(api, reg, cores, key, repo):
     """Registration of the token's account at `reg`. Returns (url of the pull request or None, what was done)."""
-    me, base, head, fork = registry_publish.fork_ready(api, reg)
+    me, base, head, fork = fork_ready(api, reg)
     branch = "register-" + me
     old = open_pull_request(api, reg, me, branch)
-    registry_publish.reset_branch(api, fork, branch, head)
+    reset_branch(api, fork, branch, head)
     cur = api.call("GET", "repos/%s/contents/%s?ref=%s" % (fork, MAINTAINERS, branch))
     text = base64.b64decode(cur["content"]).decode("utf-8") if cur else ""
     new, action = register(text, me, cores, key)

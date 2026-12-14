@@ -77,9 +77,9 @@ outside `upstream/`. A fork that edits an upstream path gets a conflict at the n
 ## 6. Delivery
 
 - A push to `[releases] publish_refs` (or a tag `v<x.y.z>`) publishes `<prefix><id>-<sha8>` (or `-v<x.y.z>`): `<id>.cor`,
-  `manifest.json`, `registry-entry.json`, `SHA256SUMS`. Draft, upload, verify, publish: never a half release. Older pre-releases are
+  `manifest.json`, `SHA256SUMS`. Draft, upload, verify, publish: never a half release. Older pre-releases are
   cleaned (`keep_prereleases`).
-- The registry step (`tools/registry_publish.py`, T239.4.5) is off (`[registry] publish = false`) until the registry exists.
+- The registry step (T239.4.5) calls the registry's `publish-entry.yml` on a tag `v<x.y.z>`; it is on after `python3 tools/register.py` (`[registry] publish = true`), see `docs/upstream/registry.md`.
 
 ## 7. Upstream's updates
 

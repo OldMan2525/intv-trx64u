@@ -54,12 +54,16 @@ def sha256(path):
 def write(cor, repo, releases, tag, out):
     m = cor_manifest(cor)
     reg = trx64cfg.load(strict=True)[0]["registry"]
-    pin = dict(line.split("=", 1) for line in open(os.path.join(ROOT, "sdk.pin")).read().splitlines() if "=" in line and not line.startswith("#"))
+    # the SDK that was built (tools/sdk_pin.py --fetch writes .sdk/BUILT.json): the pin's, or a trial's of trx64.toml [sdk] release
+    bp = os.path.join(ROOT, ".sdk", "BUILT.json")
+    if not os.path.exists(bp):
+        raise SystemExit("registry_entry: no .sdk/BUILT.json (python3 tools/sdk_pin.py --fetch)")
+    built = json.load(open(bp))
     name = os.path.basename(cor)
     e = {"id": m["id"], "name": m["name"], "kind": "core", "state": reg["state"], "maintainer": reg["maintainer"], "repository": repo,
          "part": part_of(m["idcode"]), "version": m["version"], "tag": tag, "file": name,
          "url": "https://github.com/%s/releases/download/%s/%s" % (releases, tag, name), "size": os.path.getsize(cor),
-         "sha256": sha256(cor), "idcode": m["idcode"].lower(), "base_api": pin.get("base_api", "")}
+         "sha256": sha256(cor), "idcode": m["idcode"].lower(), "base_api": built["base_api"]}
     if "contract" in m:
         e["contract"] = m["contract"]
     with open(out, "w") as f:

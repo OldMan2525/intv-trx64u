@@ -5,8 +5,10 @@
     python3 -I tests/tools/test_sdk_built.py
 
 Works in a copy of the working tree. A fake SDK release (SHA256SUMS and a tarball with a VERSION) stands in for the download.
+  S0  tools/sdk_pin.py <release> writes sdk.pin from the fake release
   S1  [sdk] release empty:  tools/sdk_pin.py --fetch unpacks the pin's SDK, .sdk/BUILT.json names the pin's release
-  S2  [sdk] release = a trial: --fetch unpacks the trial, BUILT.json names the trial (release, version, commit, tarball SHA-256)
+  S2  [sdk] release = a trial: --fetch unpacks the trial, BUILT.json names the trial (release, version, commit, tarball SHA-256, base_api)
+  S4  --path follows the release the build wants, a failed --fetch leaves no BUILT.json or CURRENT
   S3  ci/lane.sh <core> deliver with the trial set: deliver.json's "sdk" is the trial's, not sdk.pin's
 """
 import hashlib
@@ -31,11 +33,11 @@ def check(ok, what):
         fails += 1
 
 
-def make_release(top, version, commit, rel_dir):
+def make_release(version, commit, rel_dir, base_api="4.1"):
     """rel_dir/SHA256SUMS and rel_dir/trx64-sdk-<version>.tar.gz whose VERSION says <commit>"""
     os.makedirs(rel_dir)
     name = "trx64-sdk-%s.tar.gz" % version
-    ver = "sdk %s\ncommit %s\nbase_api 4.1\nabi_major 4\napi_headers_sha256 aa\nbase_archive_sha256 bb\n" % (version, commit)
+    ver = "sdk %s\ncommit %s\nbase_api %s\nabi_major 4\napi_headers_sha256 aa\nbase_archive_sha256 bb\n" % (version, commit, base_api)
     with tarfile.open(os.path.join(rel_dir, name), "w:gz") as t:
         data = ver.encode()
         ti = tarfile.TarInfo("trx64-sdk-%s/VERSION" % version)
@@ -60,14 +62,8 @@ try:
 
     pin_rel, trial_rel = "sdk-1.0.0-aaaaaaaa", "sdk-1.0.1-bbbbbbbb"
     rels = os.path.join(t, "releases")
-    pname, psha = make_release(t, "1.0.0", "aaaaaaaa", os.path.join(rels, pin_rel))
-    tname, tsha = make_release(t, "1.0.1", "bbbbbbbb", os.path.join(rels, trial_rel))
-    pin = open(os.path.join(w, "sdk.pin")).read()
-    for k, v in (("sdk_version", "1.0.0"), ("sdk_release", pin_rel), ("sdk_tarball", pname), ("sdk_tarball_sha256", psha),
-                 ("source_commit", "aaaaaaaa"), ("base_api", "4.1"), ("abi_major", "4"), ("api_headers_sha256", "aa"), ("base_archive_sha256", "bb")):
-        pin = re.sub(r"(?m)^%s=.*$" % k, "%s=%s" % (k, v), pin)
-    open(os.path.join(w, "sdk.pin"), "w").write(pin)
-
+    pname, psha = make_release("1.0.0", "aaaaaaaa", os.path.join(rels, pin_rel))
+    tname, tsha = make_release("1.0.1", "bbbbbbbb", os.path.join(rels, trial_rel), base_api="4.2")
     # a sitecustomize in front of the script: the download is a copy from the fake releases
     sc = os.path.join(t, "site")
     os.makedirs(sc)
@@ -79,6 +75,12 @@ try:
     open(runner, "w").write(
         "import sys; sys.path.insert(0, %r); sys.path.insert(0, %r)\n"
         "import sdk_pin, fakedl; fakedl.install(sdk_pin); sys.exit(sdk_pin.main(sys.argv[1:]))\n" % (sc, os.path.join(w, "tools")))
+
+    def pin_cmd(*args):
+        return subprocess.run([sys.executable, runner] + list(args), cwd=w, capture_output=True, text=True)
+
+    r = pin_cmd(pin_rel)      # the real writer of sdk.pin, from the fake release
+    check(r.returncode == 0 and "sdk_release=%s" % pin_rel in open(os.path.join(w, "sdk.pin")).read(), "S0 tools/sdk_pin.py <release> writes sdk.pin (exit %d)" % r.returncode)
 
     def fetch():
         shutil.rmtree(os.path.join(w, ".sdk"), ignore_errors=True)
@@ -97,8 +99,21 @@ try:
     r = fetch()
     b = built() if r.returncode == 0 else {}
     check(r.returncode == 0 and b.get("sdk_release") == trial_rel and b.get("sdk_version") == "1.0.1" and b.get("source_commit") == "bbbbbbbb"
-          and b.get("sdk_tarball_sha256") == tsha and b.get("sdk_repository") == "Jondalar/trx64mc-builds",
+          and b.get("sdk_tarball_sha256") == tsha and b.get("base_api") == "4.2" and b.get("sdk_repository") == "Jondalar/trx64mc-builds",
           "S2 trial: BUILT.json names the trial %s, not %s (exit %d)" % (trial_rel, pin_rel, r.returncode))
+
+    # S4: --path follows the wanted release; a failed fetch leaves nothing usable
+    r = pin_cmd("--path")
+    check(r.returncode == 0, "S4 --path after the trial's fetch (exit %d)" % r.returncode)
+    open(os.path.join(w, "trx64.toml"), "w").write(toml)          # trial removed: the pin is wanted, .sdk holds the trial
+    r = pin_cmd("--path")
+    check(r.returncode != 0 and "run tools/sdk_pin.py --fetch" in (r.stdout + r.stderr), "S4 --path fails when .sdk holds another release than the build wants")
+    shutil.rmtree(os.path.join(rels, pin_rel))
+    r = pin_cmd("--fetch")
+    check(r.returncode != 0 and not os.path.exists(os.path.join(w, ".sdk", "BUILT.json")) and not os.path.exists(os.path.join(w, ".sdk", "CURRENT")),
+          "S4 a failed --fetch leaves neither BUILT.json nor CURRENT")
+    open(os.path.join(w, "trx64.toml"), "w").write(toml.replace('release = ""', 'release = "%s"' % trial_rel, 1))
+    r = fetch()
 
     # S3: deliver with a fake entry and a fake package, the trial set
     cid = "example"

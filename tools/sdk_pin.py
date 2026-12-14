@@ -147,16 +147,34 @@ def pin_release(release, repo):
 
 
 BUILT = os.path.join(SDKDIR, "BUILT.json")
+CURRENT = os.path.join(SDKDIR, "CURRENT")
+
+
+def wanted_release(pin):
+    """the release the build asks for: trx64.toml [sdk] release (a trial), else the pin's"""
+    return trx64cfg.load(strict=True)[0]["sdk"]["release"] or pin["sdk_release"]
 
 
 def write_built(release, repo, tarball, sha, sdk):
-    """What was unpacked, for deliver.json and the pre-release manifest: the SDK that is built, the pin's or a trial's."""
+    """What was unpacked, for deliver.json, the manifest and the registry entry: the SDK that is built, the pin's or a trial's.
+    Written before CURRENT, so a CURRENT always has its BUILT.json."""
     v = version_file(sdk)
-    built = {"sdk_version": v.get("sdk", ""), "sdk_release": release, "sdk_repository": repo, "sdk_tarball": tarball,
-             "sdk_tarball_sha256": sha, "source_commit": v.get("commit", "")}
+    built = {"sdk_version": v["sdk"], "sdk_release": release, "sdk_repository": repo, "sdk_tarball": tarball,
+             "sdk_tarball_sha256": sha, "source_commit": v["commit"], "base_api": v["base_api"], "abi_major": v["abi_major"]}
     with open(BUILT, "w") as f:
         json.dump(built, f, indent=2, sort_keys=True)
         f.write("\n")
+    open(CURRENT, "w").write(sdk + "\n")
+
+
+def check_version(sdk, name, version):
+    v = version_file(sdk)
+    if v.get("sdk") != version:
+        die("%s's VERSION says sdk %s" % (name, v.get("sdk")))
+    for vk in FROM_VERSION:
+        if not v.get(vk):
+            die("%s's VERSION has no %s" % (name, vk))
+    return v
 
 
 def fetch():
@@ -164,6 +182,9 @@ def fetch():
     cfg, _ = trx64cfg.load(strict=True)
     over = cfg["sdk"]["release"]
     os.makedirs(SDKDIR, exist_ok=True)
+    for p in (BUILT, CURRENT):          # a failed fetch leaves no SDK that looks usable
+        if os.path.exists(p):
+            os.remove(p)
     if over and over != pin["sdk_release"]:
         print("sdk_pin: trx64.toml [sdk] release = %s replaces the pin's %s: checked against that release's SHA256SUMS only" % (over, pin["sdk_release"]))
         download(pin["sdk_repository"], over, "SHA256SUMS", os.path.join(SDKDIR, "SHA256SUMS." + over))
@@ -174,8 +195,9 @@ def fetch():
             download(pin["sdk_repository"], over, name, tgz)
         if sha256(tgz) != s[name]:
             die("%s of %s does not match its SHA256SUMS" % (name, over))
-        sdk = unpack(tgz, name[len("trx64-sdk-"):-len(".tar.gz")], SDKDIR)
-        open(os.path.join(SDKDIR, "CURRENT"), "w").write(sdk + "\n")
+        ver = name[len("trx64-sdk-"):-len(".tar.gz")]
+        sdk = unpack(tgz, ver, SDKDIR)
+        check_version(sdk, name, ver)
         write_built(over, pin["sdk_repository"], name, s[name], sdk)
         print("SDK %s in %s (override)" % (over, sdk))
         return 0
@@ -190,25 +212,31 @@ def fetch():
     for vk, pk in FROM_VERSION.items():
         if v.get(vk) != pin[pk]:
             die("%s/VERSION has %s %r, sdk.pin's %s is %r" % (sdk, vk, v.get(vk), pk, pin[pk]))
-    open(os.path.join(SDKDIR, "CURRENT"), "w").write(sdk + "\n")
     write_built(pin["sdk_release"], pin["sdk_repository"], pin["sdk_tarball"], got, sdk)
     print("SDK %s (%s, commit %s) in %s" % (pin["sdk_version"], pin["sdk_release"], pin["source_commit"], sdk))
     return 0
+
+
+def read_built():
+    if not os.path.exists(BUILT):
+        die("no SDK unpacked: run tools/sdk_pin.py --fetch")
+    return json.load(open(BUILT))
 
 
 def main(argv):
     if argv == ["--fetch"]:
         return fetch()
     if argv == ["--built"]:
-        if not os.path.exists(BUILT):
-            die("no SDK unpacked: run tools/sdk_pin.py --fetch")
-        print(open(BUILT).read().strip())
+        print(json.dumps(read_built(), indent=2, sort_keys=True))
         return 0
     if argv == ["--path"]:
-        p = os.path.join(SDKDIR, "CURRENT")
-        if not os.path.exists(p):
+        b = read_built()
+        if not os.path.exists(CURRENT):
             die("no SDK unpacked: run tools/sdk_pin.py --fetch")
-        print(open(p).read().strip())
+        want = wanted_release(read_pin())
+        if b["sdk_release"] != want:
+            die(".sdk holds %s, the build wants %s: run tools/sdk_pin.py --fetch" % (b["sdk_release"], want))
+        print(open(CURRENT).read().strip())
         return 0
     if len(argv) in (1, 3) and not argv[0].startswith("-"):
         repo = DEFAULT_REPO

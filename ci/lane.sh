@@ -59,10 +59,9 @@ sys.path.insert(0, os.path.join(root, "tools"))
 import trx64cfg
 def sha(p): return hashlib.sha256(open(p, "rb").read()).hexdigest()
 # the SDK that was built (tools/sdk_pin.py --fetch writes .sdk/BUILT.json): the pin's, or the trial's of trx64.toml [sdk] release
-import subprocess
 built = os.path.join(root, ".sdk", "BUILT.json")
 if not os.path.exists(built):
-    subprocess.run([sys.executable, "-I", os.path.join(root, "tools", "sdk_pin.py"), "--fetch"], check=True)
+    sys.exit("LANE RED: %s deliver: no .sdk/BUILT.json: the SDK of the build is not known (tools/sdk_pin.py --fetch runs before the build)" % cid)
 pin = json.load(open(built))
 c = trx64cfg.core(cid)
 json.dump({"core": cid, "name": c["name"], "commit": commit, "version": ver,

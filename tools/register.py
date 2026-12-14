@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Register the maintainer of this repository at the TRX64U MultiCore registry (MultiCore T239.4.5 D12). Run it once, on your machine, in
+your own fork (or copy) of the example; it needs the GitHub CLI `gh`, logged in, and `ssh-keygen`.
+
+    python3 tools/register.py
+
+1. checks that `gh` is logged in and that this repository is not the example itself;
+2. makes an ed25519 signing key in a temporary folder;
+3. opens GitHub's page for a new classic token with the scope public_repo filled in, and reads the token you paste (not shown, not stored
+   anywhere but in the secret);
+4. sets the repository secrets REGISTRY_TOKEN and REGISTRY_SSH_KEY and the repository variable REGISTRY_SSH_PUB;
+5. sets [registry] publish = true and maintainer = <your login> in trx64.toml (you commit that);
+6. starts the registration workflow, which opens the pull request that adds you to the registry's maintainers.toml;
+7. deletes the private key from your machine. A lost key is replaced by running this script again.
+"""
+import getpass
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import webbrowser
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, "ci"))
+import ghrel  # noqa: E402
+import registry_register  # noqa: E402
+import trx64cfg  # noqa: E402
+
+THE_EXAMPLE = ("trx64-mc/core-example", "jondalar/trx64u-mc-coreexample")
+WORKFLOW = "registry-register.yml"
+
+
+def die(msg):
+    raise SystemExit("register: " + msg)
+
+
+def gh(args, stdin=None, check=True):
+    r = subprocess.run(["gh"] + args, input=stdin, capture_output=True, text=True)
+    if check and r.returncode != 0:
+        die("gh %s: %s" % (" ".join(args[:2]), r.stderr.strip() or r.stdout.strip()))
+    return r
+
+
+def set_registry_keys(text, maintainer):
+    """trx64.toml's text with publish = true and maintainer = "<login>" in [registry]; comments and every other line stay."""
+    lines = text.splitlines(keepends=True)
+    start = next((n for n, ln in enumerate(lines) if ln.strip() == "[registry]"), None)
+    if start is None:
+        return text + ("" if text.endswith("\n") or not text else "\n") + '\n[registry]\npublish = true\nmaintainer = "%s"\n' % maintainer
+    end = next((n for n in range(start + 1, len(lines)) if lines[n].lstrip().startswith("[")), len(lines))
+    want = {"publish": "publish = true\n", "maintainer": 'maintainer = "%s"\n' % maintainer}
+    for n in range(start + 1, end):
+        for k in want:
+            if want[k] and re.match(r"^%s\s*=" % k, lines[n]):
+                lines[n], want[k] = want[k], None
+    at = start + 1
+    for k, v in want.items():
+        if v:
+            lines.insert(at, v)
+            at += 1
+    return "".join(lines)
+
+
+def token_url(repo):
+    return "https://github.com/settings/tokens/new?" + urllib.parse.urlencode({"scopes": "public_repo", "description": "TRX64 registry (%s)" % repo})
+
+
+def main(argv):
+    if argv:
+        raise SystemExit(__doc__)
+    if shutil.which("gh") is None or shutil.which("ssh-keygen") is None:
+        die("the GitHub CLI `gh` and `ssh-keygen` are wanted")
+    if gh(["auth", "status"], check=False).returncode != 0:
+        die("`gh` is not logged in: run `gh auth login`")
+    login = gh(["api", "user", "--jq", ".login"]).stdout.strip()
+    repo = gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).stdout.strip()
+    if not repo or repo.lower() in THE_EXAMPLE:
+        die("run this in your own fork or copy of the example, not in the example itself")
+    cores = registry_register.core_ids()
+    print("register: %s registers %s for the cores %s, repository %s" % (login, login, ", ".join(cores), repo))
+    with tempfile.TemporaryDirectory() as td:
+        k = os.path.join(td, "key")
+        r = subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "trx64-registry-" + login, "-f", k], capture_output=True, text=True)
+        if r.returncode != 0:
+            die("ssh-keygen: " + r.stderr.strip())
+        pub = open(k + ".pub").read().strip()
+        priv = open(k).read()
+        url = token_url(repo)
+        print("register: a page opens in your browser: create the token there (classic, scope public_repo, no other scope), copy it.")
+        print("          If no page opens: " + url)
+        webbrowser.open(url)
+        token = getpass.getpass("Paste the token (it is not shown): ").strip()
+        if token.startswith("github_pat_"):
+            die("that is a fine-grained token: it cannot open a pull request in the registry of another owner. Make a classic one.")
+        if not token:
+            die("no token")
+        try:
+            who = ghrel.Api("trx64-mc/registry", token=token).call("GET", "user")["login"]
+        except ghrel.Error:
+            die("GitHub does not accept that token")
+        if who.lower() != login.lower():
+            die("the token is of %s, `gh` is logged in as %s" % (who, login))
+        gh(["secret", "set", "REGISTRY_TOKEN", "--repo", repo], stdin=token)
+        gh(["secret", "set", "REGISTRY_SSH_KEY", "--repo", repo], stdin=priv)
+        gh(["variable", "set", "REGISTRY_SSH_PUB", "--repo", repo, "--body", pub])
+    print("register: secrets REGISTRY_TOKEN, REGISTRY_SSH_KEY and variable REGISTRY_SSH_PUB are set in %s; the private key is deleted here" % repo)
+    p = trx64cfg.path()
+    old = open(p).read()
+    new = set_registry_keys(old, login)
+    if new != old:
+        with open(p, "w") as f:
+            f.write(new)
+    print("register: trx64.toml [registry] publish = true, maintainer = %s: commit and push it (git add trx64.toml)" % login)
+    if gh(["workflow", "run", WORKFLOW, "--repo", repo], check=False).returncode != 0:
+        gh(["workflow", "enable", WORKFLOW, "--repo", repo], check=False)
+        r = gh(["workflow", "run", WORKFLOW, "--repo", repo], check=False)
+        if r.returncode != 0:
+            die("the registration workflow did not start (%s). Enable Actions in %s, then run: gh workflow run %s --repo %s"
+                % (r.stderr.strip(), repo, WORKFLOW, repo))
+    print("register: the registration workflow runs now (gh run list --repo %s); it opens the pull request at the registry. After the"
+          " team merged it, every v* tag publishes by itself." % repo)
+    print("register: a lost or leaked key, or a new token: run this script again.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

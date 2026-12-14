@@ -6,7 +6,7 @@
 #               lists the upstream paths it changed and the overrides whose upstream file moved), no @NAME@ left in the seeds, the workflow
 #               rules (ci/check_workflows.py), every FROM names files that exist, tools/new_core.py makes a core that owns its copies of the
 #               example's RTL and bench (tests/tools/test_new_core.py), the local build scripts with fake vivado and docker
-#               (tests/tools/test_build_scripts.sh), the PLLE2_BASE model of the example's unisim.v where verilator and iverilog are installed
+#               (tests/tools/test_build_scripts.sh), the SDK that deliver.json names (tests/tools/test_sdk_built.py), the PLLE2_BASE model of the example's unisim.v where verilator and iverilog are installed
 #               (tests/sim/pll_model.sh), the syntax of every Python and shell file (shellcheck and actionlint too where they are installed)
 #   core:<id>   core.toml, the ports of layer2_<id> against the contract, the stage of tools/build_core.sh, and the app against the pinned SDK:
 #               the menu record (descrec.py compile) and the TOML A and B (app_build.py build --dry-run), and the layer2 bench of the core
@@ -49,6 +49,8 @@ PY
     done < <(git ls-files '*FROM' | grep -E '(^|/)FROM$')
     step "tools/new_core.py (the new core owns its copies of the example's RTL and bench)"
     python3 -I tests/tools/test_new_core.py || bad "tools/new_core.py"
+    step "deliver.json names the SDK that was built (T279.1 D19)"
+    python3 -I tests/tools/test_sdk_built.py || bad "tests/tools/test_sdk_built.py"
     step "the local build scripts (fake vivado and docker)"
     bash tests/tools/test_build_scripts.sh || bad "tests/tools/test_build_scripts.sh"
     if command -v verilator > /dev/null && command -v iverilog > /dev/null; then

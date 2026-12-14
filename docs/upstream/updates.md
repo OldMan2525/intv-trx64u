@@ -66,6 +66,9 @@ The SDK of TRX64U MultiCore (headers, base archives, `descrec.py`, `cor_pack.py`
 - `python3 tools/sdk_pin.py <release>` writes every value of `sdk.pin` from a release. Upstream does this (never by hand); a fork gets
   the new pin with the merge.
 - To try a newer SDK before upstream moves the pin, set `[sdk] release = "<release>"` in `trx64.toml`. The tarball is then checked
-  against that release's `SHA256SUMS` only, and the run says so. Remove the key when the merge brings the pin.
+  against that release's `SHA256SUMS` only, and the run says so. Remove the key when the merge brings the pin. `deliver.json` and the
+  pre-release's `manifest.json` name the SDK that was built (`.sdk/BUILT.json`, written by `--fetch`), so a trial names the trial.
+- Upstream moves `sdk.pin` at each MultiCore release that changes the SDK (D19), in one change with the sync from the same MultiCore
+  commit ([upkeep.md](upkeep.md)).
 
 An `abi_major` bump means the libraries of the app are linked again; the pipeline does that at every run anyway.

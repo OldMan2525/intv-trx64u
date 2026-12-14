@@ -54,9 +54,9 @@ paths and every override whose upstream file moved. Details: [docs/upstream/upda
 
 ## Publish
 
-The pipeline's pre-release is your core's delivery ([docs/upstream/releases.md](docs/upstream/releases.md)). The registry step of
-TRX64U MultiCore is written and switched off (`trx64.toml` `[registry] publish = false`): the registry repository does not exist yet
-([docs/upstream/registry.md](docs/upstream/registry.md)).
+The pipeline's pre-release is your core's delivery ([docs/upstream/releases.md](docs/upstream/releases.md)). To list your core in the registry
+of TRX64U MultiCore, run `python3 tools/register.py` once in your fork; after the registry's team merged your registration, every `v*` tag
+publishes its entry by itself ([docs/upstream/registry.md](docs/upstream/registry.md)).
 
 ## The guides
 
@@ -70,7 +70,7 @@ TRX64U MultiCore is written and switched off (`trx64.toml` `[registry] publish =
 | [docs/upstream/runner-ephemeral.md](docs/upstream/runner-ephemeral.md) | Vivado host `ephemeral`: a rented server per run |
 | [docs/upstream/updates.md](docs/upstream/updates.md) | taking upstream's releases; the SDK pin |
 | [docs/upstream/releases.md](docs/upstream/releases.md) | the pre-release, its manifest, the cleanup |
-| [docs/upstream/registry.md](docs/upstream/registry.md) | the registry publish step (off) |
+| [docs/upstream/registry.md](docs/upstream/registry.md) | registering at the registry, the publish step of a `v*` tag |
 | [docs/upstream/example-core.md](docs/upstream/example-core.md) | how the example core works, gateware and app |
 | [docs/upstream/upkeep.md](docs/upstream/upkeep.md) | how upstream itself follows TRX64U MultiCore |
 

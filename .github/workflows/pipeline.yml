@@ -123,7 +123,7 @@ jobs:
           echo "tags=$(sed -n 's/^tag=//p' "$RUNNER_TEMP/rel.out" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
           python3 -I ci/release.py cleanup
 
-  # T239.4.5 (off until trx64.toml [registry] publish = true; a tag v<x.y.z> only): the entry of each pre-release as a pull request from the
+  # T239.4.5 (off until trx64.toml [registry] publish = true, set by tools/register.py; a tag v<x.y.z> only): the entry of each pre-release as a pull request from the
   # maintainer's account against the registry, signed with his key when REGISTRY_SSH_KEY is set (docs/upstream/registry.md)
   registry:
     name: Registry entry (pull request)

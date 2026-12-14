@@ -1,6 +1,6 @@
 # Upkeep: how upstream follows TRX64U MultiCore (D13, D15)
 
-This page is for the maintainers of `Jondalar/TRX64U-MC-CoreExample` itself. A fork does not need it.
+This page is for the maintainers of `trx64-mc/core-example` itself. A fork does not need it.
 
 ## What comes from MultiCore
 
@@ -31,11 +31,11 @@ yet**: it is a job of MultiCore's release pipeline, planned, and this is what it
 |---|---|
 | Trigger | a MultiCore release tag (the tag Alex creates; D28 of T239.1) |
 | Where it runs | MultiCore's pipeline, after the release's SDK is published (it reads the release's SDK version) |
-| Step 1 | check out `Jondalar/TRX64U-MC-CoreExample` `main` on a branch `sync/<MultiCore tag>` |
+| Step 1 | check out `trx64-mc/core-example` `main` on a branch `sync/<MultiCore tag>` |
 | Step 2 | `python3 tools/sync_from_multicore.py <the tag's commit> --multicore <MultiCore checkout>` |
 | Step 3 | `python3 tools/sdk_pin.py <the release's SDK release>` |
 | Step 4 | push the branch, open the pull request (title and body name the tag, the MultiCore commit and the SDK release) |
-| Credential | a token, or a GitHub App installation, with `contents: write` and `pull-requests: write` on `Jondalar/TRX64U-MC-CoreExample` only |
+| Credential | a token, or a GitHub App installation, with `contents: write` and `pull-requests: write` on `trx64-mc/core-example` only |
 | Secret | stored in MultiCore (repository or the environment of the release job) as `EXAMPLE_SYNC_TOKEN`; the default `GITHUB_TOKEN` of MultiCore's run cannot write to another repository |
 
 A pull request made with `GITHUB_TOKEN` does not start workflows, so the credential must be a personal or App token, or the pull request's

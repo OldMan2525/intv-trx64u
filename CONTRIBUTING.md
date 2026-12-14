@@ -1,4 +1,4 @@
-# Contributing to TRX64U-MC-CoreExample
+# Contributing to core-example
 
 This repository is the blueprint that core repositories fork. Contributions from those forks are welcome (D13): what a fork learns
 about the pipeline, the tools, the guides or the example comes back here by pull request.

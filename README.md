@@ -1,4 +1,4 @@
-# TRX64U-MC-CoreExample
+# core-example (`trx64-mc/core-example`)
 
 The repository you fork to build a core of your own for TRX64U MultiCore on the C64 Ultimate and the Ultimate 64 Elite II (XC7A50T).
 
@@ -42,7 +42,7 @@ builds the bitstream, the app and `mycore.cor`, and prints WNS, the `.cor`'s siz
 ## Take upstream's updates
 
 ```
-git remote add upstream https://github.com/Jondalar/TRX64U-MC-CoreExample.git
+git remote add upstream https://github.com/trx64-mc/core-example.git
 git fetch upstream --tags
 git merge v<x.y.z>
 ```

@@ -7,6 +7,7 @@
                                            abi_major, api_headers_sha256 and base_archive_sha256 from its VERSION
     python3 tools/sdk_pin.py --fetch       download the pinned tarball (or take .sdk/<tarball> when its SHA-256 is the pin's), check it and
                                            unpack it into .sdk/trx64-sdk-<version>/; its VERSION must equal the pin
+    python3 tools/sdk_pin.py --built       print .sdk/BUILT.json: the SDK the last --fetch unpacked (the pin's, or the trial's), as deliver.json names it
     python3 tools/sdk_pin.py --path        print the unpacked SDK's folder (after --fetch)
 
 trx64.toml [sdk] release, when set, replaces the pin's release for --fetch (a fork trying a newer SDK before it moves sdk.pin): its
@@ -14,6 +15,7 @@ tarball is checked against that release's SHA256SUMS only, and the run says so. 
 (MultiCore's builds repository); the download is anonymous (public assets).
 """
 import hashlib
+import json
 import os
 import shutil
 import sys
@@ -144,6 +146,19 @@ def pin_release(release, repo):
         shutil.rmtree(w, ignore_errors=True)
 
 
+BUILT = os.path.join(SDKDIR, "BUILT.json")
+
+
+def write_built(release, repo, tarball, sha, sdk):
+    """What was unpacked, for deliver.json and the pre-release manifest: the SDK that is built, the pin's or a trial's."""
+    v = version_file(sdk)
+    built = {"sdk_version": v.get("sdk", ""), "sdk_release": release, "sdk_repository": repo, "sdk_tarball": tarball,
+             "sdk_tarball_sha256": sha, "source_commit": v.get("commit", "")}
+    with open(BUILT, "w") as f:
+        json.dump(built, f, indent=2, sort_keys=True)
+        f.write("\n")
+
+
 def fetch():
     pin = read_pin()
     cfg, _ = trx64cfg.load(strict=True)
@@ -161,6 +176,7 @@ def fetch():
             die("%s of %s does not match its SHA256SUMS" % (name, over))
         sdk = unpack(tgz, name[len("trx64-sdk-"):-len(".tar.gz")], SDKDIR)
         open(os.path.join(SDKDIR, "CURRENT"), "w").write(sdk + "\n")
+        write_built(over, pin["sdk_repository"], name, s[name], sdk)
         print("SDK %s in %s (override)" % (over, sdk))
         return 0
     tgz = os.path.join(SDKDIR, pin["sdk_tarball"])
@@ -175,6 +191,7 @@ def fetch():
         if v.get(vk) != pin[pk]:
             die("%s/VERSION has %s %r, sdk.pin's %s is %r" % (sdk, vk, v.get(vk), pk, pin[pk]))
     open(os.path.join(SDKDIR, "CURRENT"), "w").write(sdk + "\n")
+    write_built(pin["sdk_release"], pin["sdk_repository"], pin["sdk_tarball"], got, sdk)
     print("SDK %s (%s, commit %s) in %s" % (pin["sdk_version"], pin["sdk_release"], pin["source_commit"], sdk))
     return 0
 
@@ -182,6 +199,11 @@ def fetch():
 def main(argv):
     if argv == ["--fetch"]:
         return fetch()
+    if argv == ["--built"]:
+        if not os.path.exists(BUILT):
+            die("no SDK unpacked: run tools/sdk_pin.py --fetch")
+        print(open(BUILT).read().strip())
+        return 0
     if argv == ["--path"]:
         p = os.path.join(SDKDIR, "CURRENT")
         if not os.path.exists(p):

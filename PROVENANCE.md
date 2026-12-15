@@ -1,6 +1,6 @@
 # Provenance
 
-Where the files of core-example come from. Each copied folder has a `FROM` with its source, commit, files and edits.
+Where the files of TRX64U-MC-CoreExample come from. Each copied folder has a `FROM` with its source, commit, files and edits.
 
 | Path | Source |
 |---|---|

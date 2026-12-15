@@ -1,4 +1,4 @@
-# core-example (`trx64-mc/core-example`)
+# TRX64U-MC-CoreExample
 
 The repository you fork to build a core of your own for TRX64U MultiCore on the C64 Ultimate and the Ultimate 64 Elite II (XC7A50T).
 
@@ -22,7 +22,7 @@ started by the host menu and returning to it ([ADR-0065 of MultiCore](https://gi
    [docs/upstream/build-local.md](docs/upstream/build-local.md)),
    or give the pipeline a Vivado ([docs/upstream/runner-local.md](docs/upstream/runner-local.md),
    [docs/upstream/runner-ephemeral.md](docs/upstream/runner-ephemeral.md)).
-4. A push to `main` publishes the pre-release `mycore-<sha8>` with `mycore.cor`, `manifest.json` and
+4. A push to `main` publishes the pre-release `mycore-<sha8>` with `mycore.cor`, `manifest.json`, `registry-entry.json` and
    `SHA256SUMS` in your releases.
 
 The settings of the fork on GitHub (Actions, the environment `vivado`): [docs/upstream/fork.md](docs/upstream/fork.md).
@@ -42,7 +42,7 @@ builds the bitstream, the app and `mycore.cor`, and prints WNS, the `.cor`'s siz
 ## Take upstream's updates
 
 ```
-git remote add upstream https://github.com/trx64-mc/core-example.git
+git remote add upstream https://github.com/Jondalar/TRX64U-MC-CoreExample.git
 git fetch upstream --tags
 git merge v<x.y.z>
 ```
@@ -54,9 +54,9 @@ paths and every override whose upstream file moved. Details: [docs/upstream/upda
 
 ## Publish
 
-The pipeline's pre-release is your core's delivery ([docs/upstream/releases.md](docs/upstream/releases.md)). To list your core in the registry
-of TRX64U MultiCore, run `python3 tools/register.py` once in your fork; after the registry's team merged your registration, every `v*` tag
-publishes its entry by itself ([docs/upstream/registry.md](docs/upstream/registry.md)).
+The pipeline's pre-release is your core's delivery ([docs/upstream/releases.md](docs/upstream/releases.md)). The registry step of
+TRX64U MultiCore is written and switched off (`trx64.toml` `[registry] publish = false`): the registry repository does not exist yet
+([docs/upstream/registry.md](docs/upstream/registry.md)).
 
 ## The guides
 
@@ -70,7 +70,7 @@ publishes its entry by itself ([docs/upstream/registry.md](docs/upstream/registr
 | [docs/upstream/runner-ephemeral.md](docs/upstream/runner-ephemeral.md) | Vivado host `ephemeral`: a rented server per run |
 | [docs/upstream/updates.md](docs/upstream/updates.md) | taking upstream's releases; the SDK pin |
 | [docs/upstream/releases.md](docs/upstream/releases.md) | the pre-release, its manifest, the cleanup |
-| [docs/upstream/registry.md](docs/upstream/registry.md) | registering at the registry, the publish step of a `v*` tag |
+| [docs/upstream/registry.md](docs/upstream/registry.md) | the registry publish step (off) |
 | [docs/upstream/example-core.md](docs/upstream/example-core.md) | how the example core works, gateware and app |
 | [docs/upstream/upkeep.md](docs/upstream/upkeep.md) | how upstream itself follows TRX64U MultiCore |
 

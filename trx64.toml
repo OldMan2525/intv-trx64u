@@ -3,7 +3,7 @@
 # A key left out takes the default of tools/trx64cfg.py; `python3 tools/trx64cfg.py json` shows the whole configuration, `check` checks it.
 
 [fork]
-name = "core-example"
+name = "TRX64U-MC-CoreExample"
 # the cores the pipeline builds, each cores/<id>/core.toml; a fork lists its own core and may drop "example" (keep its folder: it is upstream's)
 cores = ["example"]
 
@@ -29,8 +29,8 @@ approvers = []
 release = ""
 
 [registry]
-# T239.4.5: a v* tag calls the registry's publish workflow, which opens the entry's pull request. tools/register.py sets publish and maintainer once.
+# T239.4.5: the release workflow writes the core's registry entry and opens the pull request. Off until the registry repository exists.
 publish = false
-repository = "trx64-mc/registry"
+repository = "Jondalar/TRX64U-MC-CoreRegistry"
 maintainer = ""
 state = "experimental"

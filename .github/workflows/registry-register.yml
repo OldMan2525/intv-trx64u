@@ -11,7 +11,7 @@ permissions:
 jobs:
   register:
     name: Registration pull request
-    if: ${{ github.repository_owner != 'trx64-mc' && github.repository != 'Jondalar/TRX64U-MC-CoreExample' }}
+    if: ${{ github.repository_owner != 'trx64-mc' && github.repository != 'trx64-mc/core-example' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

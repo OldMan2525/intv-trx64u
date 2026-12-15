@@ -1,6 +1,6 @@
 # Licensing
 
-core-example is licensed under the GNU General Public License version 3 ([LICENSE](LICENSE)), as TRX64U MultiCore is (D14).
+TRX64U-MC-CoreExample is licensed under the GNU General Public License version 3 ([LICENSE](LICENSE)), as TRX64U MultiCore is (D14).
 
 Files copied from elsewhere keep their own notices:
 

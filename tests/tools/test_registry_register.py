@@ -13,6 +13,7 @@
   R8  a header with a trailing comment counts, in maintainers.toml and in trx64.toml
   R9  the token's scopes: public_repo or repo pass, others and none do not
   R7  trx64.toml: publish and maintainer are set, comments stay, a missing key or section is added
+  R10 the registry's old name in a seed trx64.toml reads as trx64-mc/registry
 """
 import base64
 import os
@@ -115,6 +116,8 @@ check(refused(rr.add_maintainer, HEAD, "bob", ["mycore"], "-----BEGIN OPENSSH PR
 check(refused(rr.add_maintainer, HEAD, "bob", ["mycore"], KEY + "\nkey = 1"), "R3 key on one line")
 # R4
 cfg = trx64cfg.load(strict=True)[0]
+check(cfg["registry"]["repository"] == "trx64-mc/registry", "R10 the registry repository is trx64-mc/registry (this trx64.toml: %r)"
+      % trx64cfg.toml_load(trx64cfg.path()).get("registry", {}).get("repository"))
 check(rr.core_ids(cfg) == ["example"], "R4 the example's id read from cores/example/core.toml")
 # R5
 f = Fake(HEAD)

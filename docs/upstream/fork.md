@@ -78,3 +78,9 @@ A fork that does not change the example's gateware fetches upstream's entry of `
 ## 4. Keep in step
 
 Merge upstream's release tags ([updates.md](updates.md)). Send what you improve in upstream's paths back by pull request.
+
+## 5. Publish to the registry
+
+To list your core in the registry of TRX64U MultiCore, run `python3 tools/register.py` once in your fork. After the registry's team merged
+your registration, every tag `v<x.y.z>` publishes your core's entry by itself; other pushes publish pre-releases, which the registry does not
+take. Details: [registry.md](registry.md).

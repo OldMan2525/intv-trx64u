@@ -135,6 +135,7 @@ jobs:
       publish: ${{ steps.cfg.outputs.publish }}
       maintainer: ${{ steps.cfg.outputs.maintainer }}
       maintained: ${{ steps.cfg.outputs.maintained }}
+      release_repository: ${{ steps.cfg.outputs.release_repository }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
         with:
@@ -152,6 +153,7 @@ jobs:
           print("publish=" + ("true" if r["publish"] else "false"))
           print("maintainer=" + r["maintainer"])
           print("maintained=" + (" ".join(c["fork"]["cores"]) if r["state"] == "maintained" else ""))
+          print("release_repository=" + c["releases"]["repository"])   # empty: the registry reads this repository's release
           PY
 
   # `secrets: inherit` does not reach a workflow of another owner (trx64-mc/registry): the secrets are passed by name. The call is pinned to a
@@ -162,9 +164,10 @@ jobs:
     if: ${{ !cancelled() && needs.prerelease.result == 'success' && needs.matrix.outputs.registry == 'true' && needs.registry_config.outputs.publish == 'true' }}
     permissions:
       contents: read
-    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@5663938db2bca7f919bdd478a17dfcc7d7abed52
+    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@d7420ea10abfd76618462859371049f34ea980a4
     with:
       release: ${{ needs.prerelease.outputs.tags }}
+      release-repository: ${{ needs.registry_config.outputs.release_repository }}
       maintainer: ${{ needs.registry_config.outputs.maintainer }}
       maintained: ${{ needs.registry_config.outputs.maintained }}
       app-id: ${{ vars.REGISTRY_APP_ID }}
@@ -175,7 +178,7 @@ jobs:
 
   summary:
     name: Result
-    needs: [matrix, prerelease, registry]
+    needs: [matrix, prerelease, registry_config, registry]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:

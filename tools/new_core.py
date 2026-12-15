@@ -175,7 +175,8 @@ def main(argv):
     cores = [cid] if first else have + [cid]
     t2 = t[:m.start()] + 'cores = [%s]' % ", ".join('"%s"' % c for c in cores) + t[m.end():]
     if first:
-        t2 = re.sub(r'(?m)^name\s*=\s*"core-example"', 'name = "%s"' % repo.split("/")[-1], t2)
+        # the seed may still carry the example's old name (trx64.toml is never changed by upstream, ci/upstream.toml)
+        t2 = re.sub(r'(?m)^name\s*=\s*"(?:core-example|TRX64U-MC-CoreExample)"', 'name = "%s"' % repo.split("/")[-1], t2)
     open(tp, "w").write(t2)
     if not first:
         print("new_core: cores/%s (%s, ID %s), trx64.toml cores = [%s]; the five documents are the fork's and stay as they are" %

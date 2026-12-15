@@ -82,6 +82,11 @@ def main(argv):
     sub_file(os.path.join(dst, "core.toml"), [('id           = "example"', 'id           = "%s"' % cid),
                                               ('name         = "Example"', 'name         = "%s"' % name),
                                               ('short        = "EXMP"', 'short        = "%s"' % four)])
+    t = open(os.path.join(dst, "core.toml"), encoding="utf-8").read()     # a new core starts at 0.1.0, whatever the example is at
+    t, k = re.subn(r'(?m)^(version\s*=\s*)"[^"]*"', r'\g<1>"0.1.0"', t, count=1)
+    if k != 1:
+        raise SystemExit("new_core: no version line in %s" % os.path.relpath(os.path.join(dst, "core.toml"), ROOT))
+    open(os.path.join(dst, "core.toml"), "w", encoding="utf-8").write(t)
     sub_file(os.path.join(dst, "app", "desc.toml"), [('id = "EXMP"', 'id = "%s"' % four), ('name = "Example"', 'name = "%s"' % name),
                                                      ('title = "Example core"', 'title = "%s"' % name),
                                                      ('short_title = "EXAMPLE"', 'short_title = "%s"' % cid.upper()[:12]),

@@ -5,7 +5,7 @@
 Upstream tags each release `v<x.y.z>`. A fork takes it by a merge:
 
 ```
-git remote add upstream https://github.com/Jondalar/TRX64U-MC-CoreExample.git   # once
+git remote add upstream https://github.com/trx64-mc/core-example.git   # once
 git fetch upstream --tags
 git merge v<x.y.z>
 git push

@@ -1,6 +1,6 @@
 # Start a fork
 
-This guide makes a fork of TRX64U-MC-CoreExample into the repository of your own core.
+This guide makes a fork of core-example into the repository of your own core.
 
 **The pipeline and the delivery are GitHub-only.** The workflows (`.github/workflows/`), the bitstream entries and the pre-releases
 (`ci/ghrel.py` talks to GitHub's API and upload host), the environment `vivado` and the rented-server step all assume GitHub and GitHub
@@ -9,9 +9,8 @@ Actions. No other host (Gitea, GitLab, a plain git server) is supported, and the
 
 ## 1. Fork and rename the example
 
-1. Fork `Jondalar/TRX64U-MC-CoreExample` on GitHub. Clone your fork. (An owner cannot fork his own repository: then make a copy
-   repository on GitHub and clone that. A clone of upstream that you only want to try locally works too, see "A start without a fork"
-   below.)
+1. Fork `trx64-mc/core-example` on GitHub. Clone your fork. (The old address `Jondalar/TRX64U-MC-CoreExample` forwards to it.
+   A clone of upstream that you only want to try locally works too, see "A start without a fork" below.)
 2. Run `python3 tools/new_core.py mycore --name "My Core"`. Options: `--four-cc MYCR` (the four characters of the core's ID register),
    `--repo owner/name` (default: the URL of `origin`; the documents name this repository, so `origin` must already be yours or you pass
    `--repo`).
@@ -79,3 +78,9 @@ A fork that does not change the example's gateware fetches upstream's entry of `
 ## 4. Keep in step
 
 Merge upstream's release tags ([updates.md](updates.md)). Send what you improve in upstream's paths back by pull request.
+
+## 5. Publish to the registry
+
+To list your core in the registry of TRX64U MultiCore, run `python3 tools/register.py` once in your fork. After the registry's team merged
+your registration, every tag `v<x.y.z>` publishes your core's entry by itself; other pushes publish pre-releases, which the registry does not
+take. Details: [registry.md](registry.md).

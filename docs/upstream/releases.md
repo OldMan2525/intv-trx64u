@@ -19,7 +19,6 @@ Its files:
 |---|---|
 | `<id>.cor` | the core: bitstream, app, menu record, icon (`cor_pack.py check` passed in the core lane) |
 | `manifest.json` | `version` (the `.cor`'s own, see below), `core`, `name`, `commit`, `ref`, `source`, `tag`, `files` (SHA-256 and size of each), `bitstream` (entry, its release, the bitstream's SHA-256), `sdk` (the SDK that was built: the pin's, or the trial's of `[sdk] release`, from `.sdk/BUILT.json`) |
-| `registry-entry.json` | the registry entry of the `.cor` ([registry.md](registry.md)); its SHA-256 and size are the `.cor`'s |
 | `SHA256SUMS` | every other file |
 
 The form is that of MultiCore's hand-over contract §1-2 ([multicore/handover-contract.md](multicore/handover-contract.md)): MultiCore

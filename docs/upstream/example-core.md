@@ -42,7 +42,7 @@ fixed assumptions again in their first lines:
 | 352 x 200 pixels: `COLS`/`LINES` of the frame writer, `PIX_W`/`GEOM_LINES` of the register block, `W`/`H` of the picture, `[video] w`/`h` of `app/desc.toml`, `W`/`H` of `app/lib/example.cc` | change all of them together |
 | RGB565, 2 bytes a pixel; the row stride is `COLS` x 2 = 704 bytes, packed; `COLS` a multiple of 8 and at most 504 (rows 16-byte aligned) | `rtl/example_pixw.v` (a COLS it cannot lay out stops the elaboration) |
 | four buffers, `FB_BASE` 0x01C00000, `FB_STRIDE` 0x00100000 (reset values; the app writes the same values back) | `rtl/example_regs.v`, `app/desc.toml` |
-| the raster: 400 x 312 pixels of two `mclk` (49.2 frames a second); the picture is its top left 352 x 200 | `rtl/example_dots.v`, `rtl/example_video.v` |
+| the raster: 400 x 312 pixels of two `mclk` (49.2 frames a second); the picture is its top left 352 x 200. This is the example's machine, not a rule of the host: your machine's own timing takes its place ("Picture timing" below) | `rtl/example_dots.v`, `rtl/example_video.v` |
 | the halt line `c64_halt_req \| mc_halt_s[1] \| machine_ctl[1] \| ctrl[1]` and `gate_frz = 1` | `layer2_example.v` (the halt rule: [core-guide.md](core-guide.md)) |
 
 ## The layer2 bench
@@ -71,6 +71,19 @@ name the example's picture when yours differs.
 `example_video.v` makes RGB565 pixels from the position, the pattern and the frame count. The frame writer `example_pixw.v` writes them
 into the DDR2. The host's pixel layer reads that frame buffer and shows it on HDMI (`blocks/host/pix_layer.v`, `hdmi_out.v`); the host's
 A/V port scans it out at 15 kHz (`av_rgb.v` with `PORT = 1`, `blocks/common/av_port.v`). The app's menu is an overlay over it.
+
+## Picture timing: what the host needs and what it does not
+
+- **The frame buffer is the only picture path.** The core writes whole frames into the DDR2 at its machine's own rate and reports the newest in
+  `FB_LATEST` / `FRAME_SEQ`. The HDMI output runs at the rate and resolution of the person's Picture setting (50 or 60 Hz) and shows the newest
+  complete frame. A machine at 49.2 Hz (the example), 50, 59.7 (Game Boy) or 60 Hz, with 312, 262 or 154 lines, works the same way. Nothing on
+  HDMI locks to the core: the VIC path that does (`vic_scaler.v`) is the C64 cores', and the host top of this repository passes `c64_type` 0.
+- **The raster on `pix_color` / `pix_x` / `pix_y` is host wiring, not the machine's raster.** `layer2_example.v` drives a fixed 504 x 312 one that
+  never stops. Two parts of the host read it: the A/V port, when its standard is Auto, counts its lines per frame and runs 50 Hz for 288 lines or
+  more, 60 Hz for fewer (`av_rgb.v`, `s60`); and the pixel layer's still. Keep it fixed: 312 lines for a 50 Hz machine, 263 for a 60 Hz one. Do not
+  derive it from your machine's own line count, and do not take a VIC's 312 lines and 50 Hz as the model of your machine.
+- **A black picture is a frame-buffer fault, not a timing one.** The usual causes are `w` / `h` of `app/desc.toml` that differ from the frame writer's
+  `COLS` / `LINES`, a frame that is never reported in `FB_LATEST`, or a halt line that holds the machine (the layer2 bench's controls above).
 
 ## The way back
 

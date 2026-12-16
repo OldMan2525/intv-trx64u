@@ -264,7 +264,8 @@ static const FileType filetypes[2 + CBM1541_NFILETYPES] = {
 ```
 
 - `FileAction` may `ask` for a 16-bit address first (`ask_off` = the offset of the file's own load address, so RETURN alone takes it), may be restricted by
-  `size_in`, and has a `key` letter for the action sheet (the same letters in the host and every core).
+  `size_in`, and has a `key` letter for the action sheet (the same letters in the host and every core). `job` (T312, base 4.2) makes it the menu's job: the
+  operation is called again while it answers `more` (`CoreCtx::job_step`), the row says `Loading <file>` with the percentage, <- cancels; not with `ask`, `repeat_op` or `show`.
 - `FileType::inner_ext`/`inner` make a disk image a folder: the browser lists the files inside and offers `inner` actions (`menu.browse` enters the image).
 - `Task` is an entry of the *Actions* area: `{ "Reset", "machine.cold_reset", 0, 0, true }`. `ask` prompts for a name; `pick_dir` first opens a folder browser
   and runs the operation in steps with a progress display (`CoreCtx::job_step`; `newdisk.cc` is the pattern).

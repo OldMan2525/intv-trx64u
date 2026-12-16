@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // EXAMPLE - owned by this core. Copy, rename and change it to what your core needs; it is not part of the host contract.
 //
+// The picture checks below (colour bars, frame counter standing still while frozen) are the example's. A new core rewrites them for its own picture
+// and its own registers; the host's side (clocks, halt line, register window, DDR2, the frame-buffer rules) is the part that stays.
+//
 // The layer2 bench of the example core (l2.sh): the core's board top, layer2_example.v, as it is, with the host's side as blocks/host/top.v
 // gives it on the board. A bench of the machine under a top of its own never saw layer2: a halt line that holds the machine from power-on, a frame
 // writer whose rows are not the host's rows, both pass such a bench and show black or noise on the board. This one sees them.

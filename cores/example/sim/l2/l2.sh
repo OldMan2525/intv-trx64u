@@ -11,6 +11,8 @@
 # instantiates a module of a block (or any other file) names the extra source files in L2_EXTRA_SRC (space separated), e.g.
 # L2_EXTRA_SRC="build/<id>/stage/host/some_module.v" cores/<id>/sim/l2/l2.sh. The controls and the checks take the picture's width and the buffers
 # from app/desc.toml [video] and app/gateware.toml, so a core of another size keeps real controls.
+# The model runs with stage/host as its working directory, as Vivado runs, so a relative $readmemh path of the core's RTL means the same in both
+# (verilator and L2_EXTRA_SRC still resolve from the caller's directory).
 # Needs verilator (5.x) and a C++ compiler; nothing else. The id is the folder's: cores/<id>/sim/l2/l2.sh.
 #
 #   cores/<id>/sim/l2/l2.sh [<cache dir>]       default build/<id>/l2
@@ -68,7 +70,7 @@ build() {   # build <obj dir> <layer2 file>
 }
 fails=0
 build "$cache/obj" "$stage/cores/$id/layer2_$id.v" || { tail -20 "$cache/obj.log"; echo "l2.sh: the bench does not build"; exit 2; }
-if nice -n 15 "$cache/obj/Vlayer2_$id" > "$cache/run.log" 2>&1; then
+if (cd "$stage/host" && nice -n 15 "$cache/obj/Vlayer2_$id") > "$cache/run.log" 2>&1; then
   sed 's/^/  /' "$cache/run.log"; echo "pass l2 $id: the board top runs, draws and freezes"
 else
   sed 's/^/  /' "$cache/run.log"; echo "FAIL l2 $id"; fails=1
@@ -90,7 +92,7 @@ control() {   # control <name> <run|build> <sed expression> <what it is>
     return
   fi
   if [ "$2" = build ]; then echo "FAIL l2 $id (control $1): $4 builds"; fails=1; return; fi
-  if nice -n 15 "$d/obj/Vlayer2_$id" > "$d/run.log" 2>&1; then
+  if (cd "$stage/host" && nice -n 15 "$d/obj/Vlayer2_$id") > "$d/run.log" 2>&1; then
     echo "FAIL l2 $id (control $1): $4 passes"; fails=1
   else
     echo "pass l2 $id (control $1): $4 fails ($(grep -c '^FAIL ' "$d/run.log") checks)"

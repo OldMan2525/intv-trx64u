@@ -97,6 +97,8 @@ def main():
               "build_core.sh tcore --stage-only stages the core's own rtl" + ("" if r.returncode == 0 else ": " + (r.stderr or r.stdout).strip()[-200:]))
         after = {os.path.relpath(f, td): open(f, "rb").read() for f in files(os.path.join(td, "cores", "example"))}
         check(before == after, "cores/example is as it was (a copy, not a move)")
+        fn = re.search(r'(?m)^name\s*=\s*"([^"]*)"', open(os.path.join(td, "trx64.toml")).read())
+        check(fn is not None and fn.group(1) == "tcore", "trx64.toml [fork] name is the fork's repository name: %r" % (fn and fn.group(1)))
         r = run([sys.executable, "-I", "tools/new_core.py", "second", "--four-cc", "SECD"], td)
         sec = os.path.join(td, "cores", "second", "rtl")
         check(r.returncode == 0 and os.path.isfile(os.path.join(sec, "second_pixw.v")) and not [f for f in os.listdir(sec) if f.startswith("tcore")],

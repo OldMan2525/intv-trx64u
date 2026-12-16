@@ -59,7 +59,8 @@ the sub-app `unzip.u2a` and `SHA256SUMS`.
 - SDL2, for the menu simulator only: `brew install sdl2` on a Mac.
 - A RISC-V GCC for 32 bit **with the newlib C library**, for the link of the app. The pipeline's build image uses the xPack
   `riscv-none-elf-gcc` 11.3.0-1, linked under the names `riscv32-unknown-elf-*`. Set `RV_PREFIX` to the prefix of yours
-  (default `riscv32-unknown-elf-`).
+  (default `riscv32-unknown-elf-`). Use that version: GCC 12 and later reject the CSR instructions of `appsvc.cc` under
+  `-march=rv32im`; the SDK builds its app with the build image's compiler only.
 - Pillow (`pip install pillow`), only for an icon given as `.png`.
 
 2.2 A RISC-V compiler without newlib does not work. Homebrew's `riscv64-elf-gcc` stops at
@@ -159,6 +160,27 @@ The package's example has no descriptor in C++: its record and the library that 
    When the record carries the TOML A, the app reads the ID and the build word from the identity block of the running bitstream at
    the start. When they are not the record's, the core stays held (`api.md` 6.14.13).
 
+4.3 A cartridge console, with ROMs, media and pads. The `ddt_novic` files of 4.2 carry no ROM, no media slot and no pad. A console with a cartridge slot adds three kinds of declaration; the
+ColecoVision (`cores/coleco/app`) is the smallest complete one, in two forms that say the same thing: `desc.toml` (the record) and
+`lib/coleco.cc` (`const CoreDesc coleco_desc`, named by `[app] desc = "coleco_desc"` in `sdk.toml`, with `desc_record = true`).
+
+| What | In `desc.toml` | In the library (`CoreDesc` field) | Code behind it |
+|---|---|---|---|
+| ROMs the user brings | `[[rom]]`: `role`, `names` (every file name accepted; a Commodore core adds VICE's names), `sizes`, `required`, `put_op` | `RomSpec roms[]` | `put_op` is an operation that takes the file as `ARG_BLOB` and writes it to the core (`op_put_bios`) |
+| The media slot and its file types | `[[media]]` (`name`, `state`, `exts`, `mount`, `mounted_tasks`), one `[[filetype]]` with `[[filetype.action]]` per extension, `run_op` in `[core]` | `MediaSlot media[]`, `FileType filetypes[]`, `run_op` | the operations `*.cart_load` and `*.cart_eject`, and the state function `*.cartridge` that names the mounted file, all added in the `register` hook |
+| Pads | `[pad]`: `output = "registers"`, `regs` (one register of the TOML A per player), `buttons`, `default`; `caps` has `"pad"` and `service_op = "pad.poll"` | `PadSpec` and the `pad.poll` service op | `needs = ["pad"]` on the core's `[[library]]` and a `[[library]] name = "pad"` with the SDK's pad sources (`pad.cc`, `hidpad.cc`, `pad_ops.cc`, `padwiz.cc`, `xinput.cc`, `usb_xinput.cc`, `pad_exports.cc`, `pad_board.cc`) |
+
+Also in `cores/coleco/app/lib`: `hk_defaults.h`, the core's own copy of the default hotkey map (`[hotkeys]`, `&hk_console`), and the hooks
+`init` and `release`.
+
+How a cartridge reaches the core is the core's choice. The ColecoVision writes the image through a 16 KB aperture of its register block (`put_bank`
+and `cart_put` in `coleco.cc`: the whole array is written, the image and then `0xFF`, so a smaller image never sees the one before). The app writes
+only what the TOML A names; the register addresses come from the TOML A, never from the C++.
+
+The BIOS and every cartridge image are the user's: no ROM or image goes into a repository, a `.cor` or a package.
+Build and check this the way sections 5 to 8 do; `tests/units.sh` of `cores/coleco/app` shows the units a core of this kind has (the BIOS and
+cartridge loads against a model of the register block, the mount slot kept in the `.cfg`, every menu key against its golden).
+
 ## 5. Build the app
 
 1. Compile the description against the `[sizes]` of the TOML B. **[Mac]**
@@ -229,6 +251,48 @@ cp $SDK/maps/*.map.toml $M/app/sdkpkg/maps/
 
    Result: `menusim: ddt_novic (DDT Look Ma, No VIC), mode 1080p 1920x1080, menu mycore/desc.toml`,
    `key F1 -> area 0 tab 0 "Home" row 0`, and `menu-f1.png`: the Home page with the title, `352 x 200, scale 3` and the task `Reset`.
+
+6.3 A tour of your core's menu (base 4.1, SDK 0.6.1, which also brings the menu simulator's `--tour` and `IDS`). A core can ship a tour: a small
+panel over the real menu that marks one element per step (`api.md` 9.9). The application plays it at the core's first start and from F8 > Support > Menu tour.
+It is the file `tours/menu.toml` of the core's folder on the card; pack it into record 8 with `cor_pack.py --files DIR`, where `DIR/tours/menu.toml` is the file.
+
+1. Find the ids of the rows you want to mark: the key `IDS` prints the UI service's id of every row of the page and the tabs of the area. **[Mac]**
+
+   ```sh
+   $SDK/bin/menusim --desc mycore/desc.toml --keys IDS
+   ```
+
+   Result (ddt_novic): `F1 tab 1 Home  tab:home` and `row 0 Reset  item:task:reset`. A step names the row as `anchor = "item:task:reset"`.
+
+2. Write `mycore/files/tours/menu.toml`: a `title`, then one `[[step]]` per step (`type` `mark` or `do`, `text`, `anchor`, `goto`, `wait`, `allow`).
+
+   ```toml
+   title = "Menu tour"
+
+   [[step]]
+   type = "mark"
+   goto = "F1"
+   anchor = "item:task:reset"
+   text = ["Reset starts the machine again."]
+
+   [[step]]
+   type = "do"
+   anchor = "nav:F8"
+   wait = ["area:8"]
+   text = ["Press F8 for the system page."]
+   ```
+
+3. Play it as the first start does, press keys, write a picture. **[Mac]**
+
+   ```sh
+   $SDK/bin/menusim --desc mycore/desc.toml --tour mycore/files/tours/menu.toml --first-start --keys RETURN --shot tour-2.png
+   ```
+
+   Result: `[core] tour: tours/menu.toml from the card, 2 steps`, and `tour-2.png`: the rail item F8 in a frame, the panel `Menu tour 2/2`
+   with the text, and the key bar `F8    RETURN skip    LEFT back    <- ends`. A line `[core] tours/menu.toml line N: ...; the step runs without it`
+   names an anchor or a key the application does not know; the step is then shown without it.
+
+4. Pack the file with the core: add `--files mycore/files` to the `cor_pack.py pack` command of 9.2.
 
 ## 7. Test natively
 
@@ -372,6 +436,7 @@ shows its key (`host <version> / <key>`).
 |---|---|---|---|
 | `make[1]: riscv32-unknown-elf-g++: No such file or directory` and `app_build: the link of the app failed` | 3, 5 | No RISC-V compiler under that prefix | Install one (2.1), set `RV_PREFIX` |
 | `fatal error: stdint.h: No such file or directory` | 3, 5 | A RISC-V compiler without newlib (Homebrew `riscv64-elf-gcc`) | Use a compiler with newlib (2.1) |
+| `csrc mstatus: extension zicsr required` | 3, 5 | GCC 12 or later (xPack 12 and up) | Use the build image's compiler, xPack 11.3.0-1 (2.1) |
 | `FileNotFoundError: [Errno 2] No such file or directory: 'out/desc.bin'` | 5 | The folder `out` does not exist | `mkdir -p out` first |
 | `app_build: the source ddt_novic.cc of a library of mycore/sdk.toml is in the package's base/ and in none of (no --src)` | 5 | `--src` is missing | Name the folder of your sources: `--src mycore/lib` |
 | `sdk_core_app: FAILED: no riscv32-unknown-elf-gcc: the app of ddt_novic is linked with the compiler of the build image` | 5.1 | The repository's script without `--no-link` and no compiler | `--no-link`, or a compiler |

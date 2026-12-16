@@ -45,12 +45,17 @@ DEFAULTS = {
         "release": "",                    # empty = sdk.pin; else an SDK release that overrides the pin (testing a newer SDK)
     },
     "registry": {
-        "publish": False,                 # T239.4.5: off until the registry repository exists
-        "repository": "Jondalar/TRX64U-MC-CoreRegistry",
+        "publish": False,                 # T239.4.5: on after tools/register.py (docs/upstream/registry.md)
+        "repository": "trx64-mc/registry",
         "maintainer": "",                 # GitHub login of the maintainer
         "state": "experimental",          # maintained | experimental | orphaned (T239.4 D14)
     },
 }
+
+
+# Repositories that moved: trx64.toml is a seed (ci/upstream.toml), written once and never changed by upstream, so a fork and the example
+# itself may still name the old place. load() reads such a name as the new one (MultiCore T239.4 D19: the registry moved into trx64-mc).
+MOVED = {"Jondalar/TRX64U-MC-CoreRegistry": "trx64-mc/registry"}
 
 
 # --- a TOML reader: tomllib where Python has it (3.11), else the subset the repository's files use
@@ -162,6 +167,7 @@ def load(strict=False):
     for sec in have:
         if sec not in DEFAULTS:
             errs.append("[%s]: unknown section" % sec)
+    out["registry"]["repository"] = MOVED.get(out["registry"]["repository"], out["registry"]["repository"])
     if out["vivado"]["host"] not in ("none", "local", "ephemeral", "builder"):
         errs.append("vivado.host: %r is none of none, local, ephemeral, builder" % out["vivado"]["host"])
     if out["registry"]["state"] not in ("maintained", "experimental", "orphaned"):

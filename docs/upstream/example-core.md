@@ -50,14 +50,16 @@ fixed assumptions again in their first lines:
 `cores/example/sim/l2/l2.sh` (Verilator 5, a C++ compiler; `nice -n 15`, a minute) builds `layer2_example.v` and its `rtl` as
 `tools/build_core.sh --stage-only` stages them for Vivado and runs it with the host's side of its ports as `blocks/host/top.v` gives it:
 `app_pause = gate_frz & !machine_ctl[4]` and `c64_halt_req` (top.v:1289, 1293), the register window `cw_*` with its ack, the DDR2 ports `c_*` and
-`e_*` with ready, the clocks, and models of `MMCME2_ADV` and `BUFG` (`unisim.v`, for a core that makes its own clock). The bench loads the core
-as the app does (reads `FB_BASE`/`FB_STRIDE`, writes them back, polls `FRAME_SEQ` and `FB_LATEST`) and checks: the machine runs, frames are counted,
+`e_*` with ready, the clocks, and models of `MMCME2_ADV`, `PLLE2_BASE` and `BUFG` (`unisim.v`, for a core that makes its own clock). The
+bench loads the core as the app does (reads `FB_BASE`/`FB_STRIDE`, writes them back, polls `FRAME_SEQ` and `FB_LATEST`) and checks: the machine runs, frames are counted,
 a frame is published, every `e_*` write lies inside `w x h x 2` bytes of its buffer read with the **host's** stride, the newest buffer is written
-whole, the colour bars stand in the rows the host reads, Freeze holds and releases. Three controls must fail: `app_pause` ORed into the halt line,
+whole, the colour bars stand in the rows the host reads (the picture checks are the example's: a new core rewrites them in `tb_l2.cpp`),
+Freeze holds and releases. Three controls must fail: `app_pause` ORed into the halt line,
 a frame writer whose `COLS` is not the descriptor's `w`, and a `COLS` the writer cannot lay out. A bench of the machine under a top of your own never
 runs `layer2_<id>.v` and passes with both faults (the GameBoy fork of this repository showed black and then noise on the board).
-The bench compiles `layer2_<id>.v`, the files of the core's `rtl` list and `unisim.v`, nothing of `blocks/`: a core whose RTL instantiates a
-module of a block or another file names it in `L2_EXTRA_SRC` (`L2_EXTRA_SRC="build/<id>/stage/host/x.v" cores/<id>/sim/l2/l2.sh`). The picture's
+The bench's model runs with `build/<id>/stage/host` as its working directory, as Vivado does, so a relative `$readmemh` path means the
+same in both. The bench compiles `layer2_<id>.v`, the files of the core's `rtl` list and `unisim.v`, nothing of `blocks/`: a core whose RTL
+instantiates a module of a block or another file names it in `L2_EXTRA_SRC` (`L2_EXTRA_SRC="build/<id>/stage/host/x.v" cores/<id>/sim/l2/l2.sh`). The picture's
 width, the buffers and the controls come from your `app/desc.toml` and `app/gateware.toml`, and the bench fails when the register block's reset
 values for `FB_BASE` and `FB_STRIDE` are not the descriptor's. `ci/lint.sh core:<id>` runs the bench where `verilator` is installed. The pipeline's
 build image has no verilator, so on GitHub that step is skipped with a message ("no verilator here"): run `cores/<id>/sim/l2/l2.sh` locally before a

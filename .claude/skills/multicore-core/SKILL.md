@@ -1,11 +1,11 @@
 ---
 name: multicore-core
-description: Build or improve a core for TRX64U MultiCore (C64 Ultimate / Ultimate 64 Elite II, XC7A50T) in a fork of TRX64U-MC-CoreExample - the large core (host top + layer2 module, one bitstream), core.toml and the blocks, overrides of host files, the 247-port contract, the app on the pinned SDK (TOML A gateware.toml, TOML B sdk.toml, desc.toml menu record, the core's library), the bitstream key and the Vivado hosts (none, local runner, rented server), the pre-release and the registry entry, taking upstream's release tags. Use before changing anything under cores/, trx64.toml, an override, or when a pipeline run of a fork is red.
+description: Build or improve a core for TRX64U MultiCore (C64 Ultimate / Ultimate 64 Elite II, XC7A50T) in a fork of core-example - the large core (host top + layer2 module, one bitstream), core.toml and the blocks, overrides of host files, the 247-port contract, the app on the pinned SDK (TOML A gateware.toml, TOML B sdk.toml, desc.toml menu record, the core's library), the bitstream key and the Vivado hosts (none, local runner, rented server), the pre-release and the registry entry, taking upstream's release tags. Use before changing anything under cores/, trx64.toml, an override, or when a pipeline run of a fork is red.
 ---
 
 # Building a core with the MultiCore framework
 
-This skill is the method for a core repository that is a fork of `Jondalar/TRX64U-MC-CoreExample` (T279 skill 3, T279.1 D12). For RTL,
+This skill is the method for a core repository that is a fork of `trx64-mc/core-example` (T279 skill 3, T279.1 D12). For RTL,
 timing and Vivado practice on the XC7A50T load the other skill, `.claude/skills/c64u-gateware/`. Its paths are MultiCore's tree: there
 `host/` is here `blocks/host/`, `cores/common/` is `blocks/common/`.
 
@@ -77,9 +77,9 @@ outside `upstream/`. A fork that edits an upstream path gets a conflict at the n
 ## 6. Delivery
 
 - A push to `[releases] publish_refs` (or a tag `v<x.y.z>`) publishes `<prefix><id>-<sha8>` (or `-v<x.y.z>`): `<id>.cor`,
-  `manifest.json`, `registry-entry.json`, `SHA256SUMS`. Draft, upload, verify, publish: never a half release. Older pre-releases are
+  `manifest.json`, `SHA256SUMS`. Draft, upload, verify, publish: never a half release. Older pre-releases are
   cleaned (`keep_prereleases`).
-- The registry step (`tools/registry_publish.py`, T239.4.5) is off (`[registry] publish = false`) until the registry exists.
+- The registry step (T239.4.5) calls the registry's `publish-entry.yml` on a tag `v<x.y.z>`; it is on after `python3 tools/register.py` (`[registry] publish = true`), see `docs/upstream/registry.md`.
 
 ## 7. Upstream's updates
 

@@ -9,7 +9,7 @@
 | `runners/local/`, `vivado/` | upstream | the self-hosted runner and the recipe of the `vivado-env` image |
 | `blocks/` | upstream | the MultiCore files a core is built from (the host's side, never the example's), each folder with `FROM` |
 | `sdk.pin` | upstream | the SDK release, with every hash ([updates.md](updates.md)) |
-| `tools/` | upstream | `new_core.py`, the build, `sdk_pin.py`, `registry_entry.py`, `check_ownership.py`, the sync |
+| `tools/` | upstream | `new_core.py`, the build, `sdk_pin.py`, `register.py`, `check_ownership.py`, the sync |
 | `tests/` | upstream | the emulator round of a core lane |
 | `cores/example/` | upstream | the example core with its own RTL (`rtl/`) and layer2 bench (`sim/l2/`): the files a new core copies ([example-core.md](example-core.md)) |
 | `docs/upstream/` | upstream | these guides and the templates of the five documents |
@@ -40,7 +40,7 @@ wrong type.
 | `[vivado]` | `host` (`none`, `local`, `ephemeral`), `runner_label`, `image`, `approvers` (GitHub user ids), `timeout_minutes` |
 | `[ephemeral]` | `types`, `locations`, `cap_minutes`, `snapshot_selector` |
 | `[sdk]` | `release` (empty: `sdk.pin`; else an SDK release to try before you move the pin) |
-| `[registry]` | `publish` (off), `repository`, `maintainer`, `state` |
+| `[registry]` | `publish` (off until `tools/register.py`), `repository` (`trx64-mc/registry`), `maintainer`, `state` |
 
 ## `core.toml`
 

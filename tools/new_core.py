@@ -82,6 +82,11 @@ def main(argv):
     sub_file(os.path.join(dst, "core.toml"), [('id           = "example"', 'id           = "%s"' % cid),
                                               ('name         = "Example"', 'name         = "%s"' % name),
                                               ('short        = "EXMP"', 'short        = "%s"' % four)])
+    t = open(os.path.join(dst, "core.toml"), encoding="utf-8").read()     # a new core starts at 0.1.0, whatever the example is at
+    t, k = re.subn(r'(?m)^(version\s*=\s*)"[^"]*"', r'\g<1>"0.1.0"', t, count=1)
+    if k != 1:
+        raise SystemExit("new_core: no version line in %s" % os.path.relpath(os.path.join(dst, "core.toml"), ROOT))
+    open(os.path.join(dst, "core.toml"), "w", encoding="utf-8").write(t)
     sub_file(os.path.join(dst, "app", "desc.toml"), [('id = "EXMP"', 'id = "%s"' % four), ('name = "Example"', 'name = "%s"' % name),
                                                      ('title = "Example core"', 'title = "%s"' % name),
                                                      ('short_title = "EXAMPLE"', 'short_title = "%s"' % cid.upper()[:12]),
@@ -145,7 +150,7 @@ def main(argv):
         for old, new in (("cores/example/layer2_example.v", "cores/%s/layer2_%s.v" % (cid, cid)), ("layer2_example.v", "layer2_%s.v" % cid),
                          ("check example", "check %s" % cid), ('ID "EXMP"', 'ID "%s"' % four), ("504D5845", idhex[4:]),
                          ("example_register", "%s_register" % cid), ("cores/example/", "cores/%s/" % cid),
-                         ("(the example: ", "(this core: "), ("The example core of TRX64U-MC-CoreExample", "The %s core, made from the example core of TRX64U-MC-CoreExample" % name),
+                         ("(the example: ", "(this core: "), ("The example core of core-example", "The %s core, made from the example core of core-example" % name),
                          ("The code of the example core", "The code of the %s core" % name), ("The example core", "The %s core" % name), ("of the example core", "of the %s core" % name)):
             s = s.replace(old, new)
         open(pth, "w", encoding="utf-8").write(s)
@@ -170,7 +175,8 @@ def main(argv):
     cores = [cid] if first else have + [cid]
     t2 = t[:m.start()] + 'cores = [%s]' % ", ".join('"%s"' % c for c in cores) + t[m.end():]
     if first:
-        t2 = re.sub(r'(?m)^name\s*=\s*"TRX64U-MC-CoreExample"', 'name = "%s"' % repo.split("/")[-1], t2)
+        # the seed may still carry the example's old name (trx64.toml is never changed by upstream, ci/upstream.toml)
+        t2 = re.sub(r'(?m)^name\s*=\s*"(?:core-example|TRX64U-MC-CoreExample)"', 'name = "%s"' % repo.split("/")[-1], t2)
     open(tp, "w").write(t2)
     if not first:
         print("new_core: cores/%s (%s, ID %s), trx64.toml cores = [%s]; the five documents are the fork's and stay as they are" %

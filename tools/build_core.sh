@@ -79,6 +79,7 @@ tcl="../tools/build_core.tcl"
 bd="build_$id"
 export HOME="${HOME_VIVADO:-${TMPDIR:-/tmp}/vivado-home}"; mkdir -p "$HOME"
 rc=0
+mkdir -p "$st/host/$bd"   # Vivado opens -log before build_core.tcl makes the directory
 (cd "$st/host" && env TRX_CORE="$id" TRX_BUILD="$bd" TRX_STOP="$stop" TRX_RTL="$(cfg rtl)" TRX_FEATURES="$(cfg features)" TRX_DEFS="$(cfg defs)" \
    TRX_CACHE="${TRX_CACHE:-$ROOT/.cache}" vivado -mode batch -nojournal -log "$bd/vivado.log" -source "$tcl") || rc=$?
 b="$st/host/$bd"

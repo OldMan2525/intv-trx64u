@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // EXAMPLE - owned by this core. Copy, rename and change it to what your core needs; it is not part of the host contract.
 //
-// The example core of TRX64U-MC-CoreExample: a test picture as an RGB565 frame buffer in the DDR2, which the host's pixel layer shows on HDMI
+// The example core of core-example: a test picture as an RGB565 frame buffer in the DDR2, which the host's pixel layer shows on HDMI
 // and the host's A/V port scans out at 15 kHz (blocks/host/hdmi_out.v, av_rgb.v).
 // What is the host's contract here: the port list of this module (blocks/contract/layer2_ports.txt, `tools/layer2_ports.py check example`),
 // the register window cw_* at 0x101A0000, the e_* DDR2 port, the halt rule below, and the `[video]` rules of the frame buffer

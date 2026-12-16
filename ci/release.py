@@ -2,13 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The fork's own pre-releases (T279.1 D9, P-7; the form of MultiCore's hand-over contract §1-2).
 
-    python3 ci/release.py prerelease DIR...     one pre-release per deliver-<id> folder (ci/lane.sh deliver): <id>.cor, manifest.json,
-                                                registry-entry.json (tools/registry_entry.py, checked against the .cor) and SHA256SUMS;
+    python3 ci/release.py prerelease DIR...     one pre-release per deliver-<id> folder (ci/lane.sh deliver): <id>.cor, manifest.json and SHA256SUMS;
                                                 prints tag=<tag> lines
     python3 ci/release.py cleanup               deletes the pre-releases <prefix><id>-<sha8> of each core but the newest
                                                 [releases] keep_prereleases (release and tag); a tag release and a bitstream entry are kept
 
-The tag is <prefix><id>-<sha8>; a tag v<x.y.z> gives <prefix><id>-v<x.y.z>. manifest.json: "version" (x.y.z: the tag's, else core.toml's),
+The tag is <prefix><id>-<sha8>; a tag v<x.y.z> gives <prefix><id>-v<x.y.z>. manifest.json: "version" (the .cor's own: x.y.z on a tag, else x.y.z-dev+<sha8> of core.toml's version),
 core, name, commit, ref, source repository, tag, every file with its SHA-256 and size, the bitstream entry and the SDK. The releases repository
 is [releases] repository (empty: this one; another one needs BUILDS_TOKEN). env: GITHUB_SHA, GITHUB_REF_NAME, GITHUB_REF_TYPE,
 GITHUB_REPOSITORY, the token.
@@ -53,17 +52,12 @@ def prerelease(dirs):
         if dj["commit"] != sha:
             die("%s was built from %s, this run is %s" % (d, dj["commit"][:8], sha[:8]))
         tag = "%s%s-%s" % (prefix, cid, "v" + tv.group(1) if tv else sha[:8])
-        version = tv.group(1) if tv else trx64cfg.core(cid)["version"]
+        version = dj["version"]
         with tempfile.TemporaryDirectory() as td:
             cor = os.path.join(td, cid + ".cor")
             shutil.copy(os.path.join(d, cid + ".cor"), cor)
-            ent = os.path.join(td, "registry-entry.json")
-            for args in (["write", cor, "--repo", src, "--releases", repo, "--tag", tag, "--out", ent], ["check", ent, cor]):
-                r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "registry_entry.py")] + args)
-                if r.returncode != 0:
-                    die("tools/registry_entry.py %s failed" % args[0])
-            files = {cid + ".cor": cor, "registry-entry.json": ent}
-            man = {"version": version, "cor_version": dj["version"], "core": cid, "name": dj["name"], "commit": sha, "ref": ref,
+            files = {cid + ".cor": cor}
+            man = {"version": version, "core": cid, "name": dj["name"], "commit": sha, "ref": ref,
                    "source": src, "tag": tag, "bitstream": dj["bitstream"], "sdk": dj["sdk"],
                    "files": {n: {"sha256": ghrel.sha256_file(p), "size": os.path.getsize(p)} for n, p in sorted(files.items())}}
             mp = os.path.join(td, "manifest.json")
@@ -71,11 +65,12 @@ def prerelease(dirs):
                 json.dump(man, f, indent=2, sort_keys=True)
                 f.write("\n")
             files["manifest.json"] = mp
-            body = ("Pre-release of core `%s` (%s %s) from commit `%s` of %s, made by its pipeline: %s.cor, manifest.json, "
-                    "registry-entry.json, SHA256SUMS. Bitstream entry `%s`, SDK %s." % (
-                        cid, dj["name"], version, sha[:8], src, cid, dj["bitstream"]["entry"], dj["sdk"].get("sdk_release", "?")))
+            body = ("%s of core `%s` (%s %s) from commit `%s` of %s, made by its pipeline: %s.cor, manifest.json, "
+                    "SHA256SUMS. Bitstream entry `%s`, SDK %s." % (
+                        "Release" if tv else "Pre-release", cid, dj["name"], version, sha[:8], src, cid, dj["bitstream"]["entry"], dj["sdk"].get("sdk_release", "?")))
             try:
-                api.publish(tag, sha, files, body, prerelease=True)
+                # a tag v<x.y.z> is a full release: the registry takes full releases only (MultiCore T239.4.5 D15); every other build is a pre-release
+                api.publish(tag, sha, files, body, prerelease=not tv)
             except ghrel.Error as e:
                 die(str(e))
         print("tag=%s" % tag)

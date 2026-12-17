@@ -36,7 +36,7 @@ module tb_top (
 );
     wire [7:0]  ctrl;
     wire [31:0] fb_base, fb_stride, frames, cart_len, cfg_len;
-    wire [7:0]  fb_latest, fb_seq, status, cfg0, cfg1, ld_err, ld_fmt, ld_ctrl, ld_d;
+    wire [7:0]  fb_latest, fb_seq, status, cfg0, cfg1, vmode, ld_err, ld_fmt, ld_ctrl, ld_d;
     wire [15:0] fb_over, pad1, pad2;
     wire [27:0] ld_a;
     wire        ld_tgl, ld_done_tgl;
@@ -47,7 +47,7 @@ module tb_top (
         .build(32'h12345678), .ddr_cal(64'd0), .px_we(), .px_re(), .px_rdata(8'd0),
         .ev_vsync(1'b0), .ev_flip(1'b0), .ctrl(ctrl), .status(status), .info(frames),
         .fb_latest(fb_latest), .fb_seq(fb_seq), .fb_over(fb_over), .fb_base(fb_base), .fb_stride(fb_stride),
-        .cfg0(cfg0), .cfg1(cfg1), .ld_err(ld_err), .ld_fmt(ld_fmt), .ld_ctrl(ld_ctrl), .cart_len(cart_len), .cfg_len(cfg_len),
+        .cfg0(cfg0), .cfg1(cfg1), .vmode(vmode), .ld_err(ld_err), .ld_fmt(ld_fmt), .ld_ctrl(ld_ctrl), .cart_len(cart_len), .cfg_len(cfg_len),
         .pad1(pad1), .pad2(pad2), .ld_tgl(ld_tgl), .ld_a(ld_a), .ld_d(ld_d), .ld_done_tgl(ld_done_tgl), .mem_diag(mem_diag)
     );
     wire        dotst, hblank, vblank, snd_tgl;

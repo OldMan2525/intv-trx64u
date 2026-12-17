@@ -68,6 +68,7 @@ module intv_regs #(
     output wire [31:0] fb_stride,
     output wire [7:0]  cfg0,
     output wire [7:0]  cfg1,
+    output wire [7:0]  vmode,                 // 0x0A3 b0: the idle raster is the 60 Hz one (layer2_intv.v)
     input  wire [7:0]  ld_err,
     input  wire [7:0]  ld_fmt,
     output wire [7:0]  ld_ctrl,
@@ -99,6 +100,7 @@ module intv_regs #(
     localparam [11:0] R_MACHINE_FRAMES = 12'h0A8;
     localparam [11:0] R_MACHINE_CFG0 = 12'h0A1;
     localparam [11:0] R_MACHINE_CFG1 = 12'h0A2;
+    localparam [11:0] R_MACHINE_VMODE = 12'h0A3;
     localparam [11:0] R_MACHINE_LD_ERR = 12'h0A5;
     localparam [11:0] R_MACHINE_LD_FMT = 12'h0A6;
     localparam [11:0] R_LOAD_LD_CTRL = 12'h0B0;
@@ -113,7 +115,7 @@ module intv_regs #(
     localparam [11:0] R_VIDEO_FB_OVERRUNS = 12'h0C2;
     localparam [11:0] R_VIDEO_FB_BASE = 12'h0C4;
     localparam [11:0] R_VIDEO_FB_STRIDE = 12'h0C8;
-    reg [7:0]  ctrl_r = 8'h00, cfg0_r = 8'h00, cfg1_r = 8'h14, ldc_r = 8'h04;
+    reg [7:0]  ctrl_r = 8'h00, cfg0_r = 8'h00, cfg1_r = 8'h14, vmode_r = 8'h01, ldc_r = 8'h04;
     reg [31:0] ladr_r = 32'd0, clen_r = 32'd0, flen_r = 32'd0;
     reg [7:0]  p1lo = 8'd0, p2lo = 8'd0;
     reg [15:0] p1_r = 16'd0, p2_r = 16'd0;
@@ -145,6 +147,7 @@ module intv_regs #(
     assign ack = ack_r | ld_ack;
     assign cfg0 = cfg0_r;
     assign cfg1 = cfg1_r;
+    assign vmode = vmode_r;
     assign ld_ctrl = ldc_r;
     assign cart_len = clen_r;
     assign cfg_len = flen_r;
@@ -186,6 +189,7 @@ module intv_regs #(
                 R_MACHINE_CTRL: ctrl_r <= wdata;
                 R_MACHINE_CFG0: cfg0_r <= wdata;
                 R_MACHINE_CFG1: cfg1_r <= wdata;
+                R_MACHINE_VMODE: vmode_r <= wdata;
                 R_LOAD_LD_CTRL: ldc_r <= wdata;
                 R_LOAD_LD_ADDR: ladr_r[7:0] <= wdata;
                 R_LOAD_LD_ADDR + 12'd1: ladr_r[15:8] <= wdata;
@@ -247,6 +251,7 @@ module intv_regs #(
                 R_MACHINE_STATUS: q <= s_q;
                 R_MACHINE_CFG0: q <= cfg0_r;
                 R_MACHINE_CFG1: q <= cfg1_r;
+                R_MACHINE_VMODE: q <= vmode_r;
                 R_MACHINE_LD_ERR: q <= e_q;
                 R_MACHINE_LD_FMT: q <= f_q;
                 R_LOAD_LD_CTRL: q <= ldc_r;

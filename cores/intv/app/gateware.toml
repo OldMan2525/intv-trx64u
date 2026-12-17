@@ -168,6 +168,18 @@ size = 0xC
     name = "reset"
     value = 0x14
   [[block.property]]
+  name = "vmode"
+  offset = 0x3
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "r60"
+    shift = 0
+    bits = 1
+    [[block.property.state]]
+    name = "reset"
+    value = 0x1
+  [[block.property]]
   name = "status"
   offset = 0x4
   width = 8

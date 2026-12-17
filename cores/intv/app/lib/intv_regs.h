@@ -11,6 +11,7 @@
 #define IV_CTRL         IV_OFS(DRV_machine_ctrl_ADDR)      // b0 reset hold, b1 halt (Freeze)
 #define IV_CFG0         IV_OFS(DRV_machine_cfg0_ADDR)      // b1:0 ECS, b3:2 Intellivoice (0 Auto, 1 On, 2 Off; next reset), b4 joystick swap, b5 voice 7-bit DAC
 #define IV_CFG1         IV_OFS(DRV_machine_cfg1_ADDR)      // b2:0 voice level, b5:3 ECS level (0-4); reset 0x14
+#define IV_VMODE        IV_OFS(DRV_machine_vmode_ADDR)     // b0 the 60 Hz idle raster (layer2_intv.v); reset 0x01
 #define IV_STATUS       IV_OFS(DRV_machine_status_ADDR)    // b0 in reset, b1 held, b2 cartridge ready, b3 voice on, b4 ECS on
 #define IV_ST_HELD      0x02
 #define IV_ST_READY     0x04

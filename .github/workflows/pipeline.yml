@@ -48,7 +48,7 @@ jobs:
     outputs:
       host: ${{ steps.h.outputs.host }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -68,7 +68,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -97,17 +97,17 @@ jobs:
     outputs:
       tags: ${{ steps.rel.outputs.tags }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: git trusts the checkout
         run: git config --system --add safe.directory '*'
-      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684   # v4.2.3
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: .sdk
           key: sdk-${{ hashFiles('sdk.pin', 'trx64.toml') }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
         with:
           pattern: deliver-*
           path: ${{ runner.temp }}/deliver
@@ -137,7 +137,7 @@ jobs:
       maintained: ${{ steps.cfg.outputs.maintained }}
       release_repository: ${{ steps.cfg.outputs.release_repository }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

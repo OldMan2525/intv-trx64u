@@ -104,7 +104,7 @@ def main():
         check(len(rtl) == 6 and all(x.startswith("rtl/tcore_") and os.path.isfile(os.path.join(core, x)) for x in rtl), "core.toml rtl names the six renamed files: %s" % rtl)
         check('"ddt"' not in toml, "core.toml blocks has no ddt")
         from_t = open(os.path.join(core, "rtl", "FROM"), encoding="utf-8").read()
-        names = re.findall(r'"(tcore_[a-z_]+\.v)"', from_t)
+        names = re.findall(r'"(tcore_[a-z_]+\.v)(?: \(from [^"]*\))?"', from_t)   # a file that came later says where from, as lint reads it
         check(len(names) == 5 and all(os.path.isfile(os.path.join(core, "rtl", n)) for n in names), "rtl/FROM names files that exist: %s" % names)
         regs = open(os.path.join(core, "rtl", "tcore_regs.v"), encoding="utf-8").read()
         l2 = open(os.path.join(core, "layer2_tcore.v"), encoding="utf-8").read()

@@ -356,7 +356,7 @@ module layer2_intv (
     // Colour 0, not tied to the picture, never stops. Its line count sets the A/V port's rate (blocks/host/av_rgb.v: 60 Hz below 288 lines,
     // MultiCore T259 D38). As Alex's SNES and our Vectrex (vectrex-trx64u-dev host-0.3.3): the System Mode stays PAL (sys_clk 31.5278 MHz,
     // the HDMI synthesizer's reference); "Video system" asks the host for the 50 / 60 Hz HDMI row (picture_set_system) and sets VMODE b0
-    // here. 60 Hz: 501 x 263 dots of 4 sys_clk = 2004 x 263 = 59.82 Hz, the line av_rgb.v makes for (s60, vmode 0) (HT4 2004); 50 Hz:
+    // here (NTSC and PAL-60). 60 Hz: 501 x 263 dots of 4 sys_clk = 2004 x 263 = 59.82 Hz, the line av_rgb.v makes for (s60, vmode 0) (HT4 2004); 50 Hz:
     // 504 x 312 = 2016 x 312 = 50.12 Hz. The old raster followed vmode_sys, which the app never moved (no C64_VIDEOFORMAT write), so it
     // stayed PAL and the menu ran at 50 Hz, cut top and bottom; and its 9-bit dx truncated 518/519 (10-bit now). vmode_sys is unused.
     (* ASYNC_REG = "TRUE" *) reg [1:0] r60_s = 2'b11;

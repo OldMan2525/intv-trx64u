@@ -82,17 +82,19 @@ static const char *const padmap_names[] = { "Default", "Custom" };
 // The video system of the host's outputs (HDMI and the A/V port): the Intellivision makes an NTSC picture, 59.93 frames a second, whatever is set
 // here; a 50 Hz output drops every sixth frame (scrolling judders), so NTSC is the default. As Alex's SNES and our Vectrex: picture_set_system
 // only (0 PAL, 1 NTSC: picture.h), no C64_VIDEOFORMAT write, so sys_clk (the HDMI synthesizer's reference) stays PAL and 60 Hz HDMI is a true
-// ~59.8 Hz; VMODE b0 picks the matching idle raster, whose line count sets the A/V port's and the menu's rate. PAL-60 is gone: with sys_clk
-// fixed it is the NTSC row again.
-static const char *const vsys_names[] = { "NTSC (60 Hz)", "PAL (50 Hz)" };
+// ~59.8 Hz; VMODE b0 picks the matching idle raster, whose line count sets the A/V port's and the menu's rate. PAL-60 stays (unlike our
+// Vectrex): the host's PAL-60 row, PAL colour on the A/V port at 60 Hz, with the 60 Hz raster. Order kept, so stored settings keep their meaning.
+static const char *const vsys_names[] = { "NTSC (60 Hz)", "PAL-60 (60 Hz)", "PAL (50 Hz)" };
+static const int vsys_mode[3] = { 1, 2, 0 };
 static int op_set_system(CoreCtx *c, const OpArgs &a, OpOut &)
 {
-    const bool r60 = a.i(0) != 1;
-    picture_set_system(c, r60 ? 1 : 0);
-    c->io->wr(IV_VMODE, r60 ? 1 : 0);
+    const int v = a.i(0);
+    const int sys = vsys_mode[v < 0 || v > 2 ? 0 : v];
+    picture_set_system(c, sys);
+    c->io->wr(IV_VMODE, sys != 0 ? 1 : 0);
     return OPE_OK;
 }
-static const ArgSpec vsys_arg[] = { ARG_INT("value", 0, 1) };
+static const ArgSpec vsys_arg[] = { ARG_INT("value", 0, 2) };
 static const RegBind b_ecs = { IV_CFG0, 0, 3, 0 };
 static const RegBind b_voice = { IV_CFG0, 2, 3, 0 };
 static const RegBind b_joy = { IV_CFG0, 4, 1, 0 };
@@ -100,7 +102,7 @@ static const RegBind b_dac = { IV_CFG0, 5, 1, 0 };
 static const RegBind b_vlev = { IV_CFG1, 0, 7, 0 };
 static const RegBind b_elev = { IV_CFG1, 3, 7, 0 };
 static const Setting settings[8] = {
-    { "Video system", vsys_names, 2, 0, WHEN_LIVE, "intv.set_system" },
+    { "Video system", vsys_names, 3, 0, WHEN_LIVE, "intv.set_system" },
     { "ECS", auto_names, 3, 0, WHEN_RESET, 0, &b_ecs, 0, 0 },
     { "Intellivoice", auto_names, 3, 0, WHEN_RESET, 0, &b_voice, 0, 0 },
     { "Voice sound", vsound_names, 2, 0, WHEN_LIVE, 0, &b_dac, 0, "audio" },

@@ -315,8 +315,12 @@ module layer2_example (
         .e_wdf_data(e_wdf_data), .e_wdf_mask(e_wdf_mask), .e_wdf_wren(e_wdf_wren)
     );
 
-    // ---------------------------------------------------------------- the raster the host's scaler locks to
-    // 504 dots of 4 sys_clk, 312 lines, colour 0; not tied to the picture, never stops (MultiCore's null, NES, ZX and DDT cores)
+    // ---------------------------------------------------------------- the raster signal on pix_color / pix_x / pix_y (host wiring, not the machine's)
+    // Fixed: 504 dots of 4 sys_clk, 312 lines, colour 0, never stops (as MultiCore's small cores). It is not the machine's raster (example_dots.v is that)
+    // and not tied to the picture. The picture reaches HDMI only through the frame buffer (example_pixw.v -> DDR2 -> the host's pixel layer), at the HDMI
+    // rate of Picture, whatever rate the machine runs at; nothing on HDMI locks to this raster (the VIC path that does is the C64 cores': top.v passes
+    // c64_type 0). What reads it: the A/V port with its standard on Auto counts the lines per frame of pix_y (av_rgb.v, s60): 288 or more = 50 Hz,
+    // fewer = 60 Hz; and the pixel layer's still. A 50 Hz machine keeps 312 lines here, a 60 Hz machine gives 263 (the 60 Hz VIC's count).
     reg [1:0] dph = 2'd0;
     reg [8:0] dx = 9'd0, dy = 9'd0;
     always @(posedge sys_clk) begin

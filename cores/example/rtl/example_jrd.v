@@ -40,20 +40,24 @@ module example_jrd (
     assign j_ack = 1'b0;
 `else
     // ---------------------------------------------------------------- sys_clk: the debug master's side
+    // The two clocks are asynchronous groups, so nothing times a path between them: each side sets its data one clock of its own before it moves
+    // its toggle (rq_go, dn_go), and the other side takes the data only after the toggle came through two flops.
     reg  [3:0]  page = 4'd0;
-    reg         busy = 1'b0, rq_tgl = 1'b0, dn_seen = 1'b0;
+    reg         busy = 1'b0, rq_go = 1'b0, rq_tgl = 1'b0, dn_seen = 1'b0;
     reg  [15:0] rq_off = 16'd0;
-    reg  [31:0] word = 32'd0;                   // cpu_clk; stable when dn_tgl moves
+    reg  [31:0] word = 32'd0;                   // cpu_clk; set a cpu_clk clock before dn_tgl moves
     reg         dn_tgl = 1'b0;
     (* ASYNC_REG = "TRUE" *) reg [1:0] dn_s = 2'd0;
     wire        rd = dbg_re && dbg_trx_sel;
     always @(posedge sys_clk) begin
         dn_s <= {dn_s[0], dn_tgl};
+        rq_go <= 1'b0;
+        if (rq_go) rq_tgl <= ~rq_tgl;           // one sys_clk after rq_off was set
         if (dbg_we && dbg_addr == 24'h101400) page <= dbg_wdata[3:0];
         if (rd) begin
             if (dbg_addr[11:10] == 2'b00 && page != 4'h6) begin
                 rq_off <= {page, dbg_addr[9:0], 2'b00};
-                rq_tgl <= ~rq_tgl;
+                rq_go <= 1'b1;
                 busy <= 1'b1;
             end else
                 j_rdata <= dbg_addr[11:0] == 12'h400 ? {28'd0, page} : 32'd0;
@@ -67,12 +71,14 @@ module example_jrd (
 
     // ---------------------------------------------------------------- cpu_clk: four byte reads through the block's port
     (* ASYNC_REG = "TRUE" *) reg [1:0] rq_s = 2'd0;
-    reg         rq_seen = 1'b0, act = 1'b0, got = 1'b0;
+    reg         rq_seen = 1'b0, act = 1'b0, got = 1'b0, dn_go = 1'b0;
     reg  [1:0]  bi = 2'd0;
     reg  [15:0] off = 16'd0;
     always @(posedge cpu_clk) begin
         rq_s <= {rq_s[0], rq_tgl};
         got <= j_re;
+        dn_go <= 1'b0;
+        if (dn_go) dn_tgl <= ~dn_tgl;           // one cpu_clk after the word's last byte
         if (!act && rq_s[1] != rq_seen) begin
             rq_seen <= rq_s[1];
             off <= rq_off;                      // set a sys_clk clock before rq_tgl moved: stable here
@@ -82,7 +88,7 @@ module example_jrd (
         if (got) begin
             word[8 * bi +: 8] <= rdata;
             bi <= bi + 2'd1;
-            if (bi == 2'd3) begin act <= 1'b0; dn_tgl <= ~dn_tgl; end
+            if (bi == 2'd3) begin act <= 1'b0; dn_go <= 1'b1; end
         end
     end
     assign j_re = act && !got && !cw_re && !cw_we;

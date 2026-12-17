@@ -4,7 +4,7 @@
 // and the frame writer's COLS and LINES).
 //
 // The code of the example core (the library `example` of app/sdk.toml, the hooks desc.toml names): the core hooks, two operations and one state.
-//   init, release    hold the machine and let it go (CTRL b0): the base's Reset and Restart Core are these two calls
+//   init, release    hold the machine and let it go (CTRL b0): the base's Reset and Restart Core hold and release with these two calls
 //   start            the "Video system" in force once more at the start (the hooks below say why)
 //   example.save     the picture on the screen as a BMP file shot_NNN.bmp in the core's folder (cores/example/ beside the .cor, on the USB stick
 //                    or the SD card it was started from): file access through the base (svc fs), the frame buffer through the DDR2 window (svc io)
@@ -125,10 +125,11 @@ const LibOpDecl ops[] = { { "example.save", nullptr, 0, save }, { "example.set_s
 const LibStateDecl states[] = { { "example.frames", frames } };
 
 // ---- the core hooks (core_hooks.h; their meaning is MultiCore's coreapp/src/desc.h, CoreDesc::init and release)
-// init holds the machine, release lets it go; a cold reset is init, the reset-time settings, reset_ms of desc.toml, release; a start is the same
-// with every setting. The base's Reset (the task "Reset", machine.cold_reset) and Restart Core are exactly these calls: with hooks that do nothing
-// both menu entries do nothing (audit A34). The hold is CTRL b0, which holds the picture's raster and frame counter in reset (example_video.v); the
-// other bits of CTRL stay as they are.
+// init holds the machine, release lets it go. The base's Reset (the task "Reset", machine.cold_reset) is init, the reset-time settings, reset_ms of
+// desc.toml, release. Restart Core (machine.restart) is the cold_start hook when a core has one (this one has none), then init, the ROMs, every
+// setting, reset_ms, release (MultiCore coreapp/src/boot.cc, boot_restart and reload). A start is init, every setting, release, then start. With
+// hooks that do nothing neither entry resets the machine (audit A34). The hold is CTRL b0, which holds the picture's raster and frame counter in
+// reset (example_video.v); the other bits of CTRL stay as they are.
 int ctrl_hold(bool on, char *msg, int msglen)
 {
     if (!g_api->io) {

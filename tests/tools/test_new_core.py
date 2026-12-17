@@ -4,7 +4,8 @@
 
     python3 -I tests/tools/test_new_core.py [--bench]
 
-Copies the working tree (tracked and new files, not build/) into a temporary folder, runs tools/new_core.py there for a core `tcore`, and checks:
+Copies the working tree (tracked and new files, not build/) into a temporary folder, commits it there as a git repository (the machine's git
+configuration left out), puts a file that is not committed into cores/example/, runs tools/new_core.py there for a core `tcore`, and checks:
   - cores/tcore/rtl/ has tcore_{video,pixw,dots,regs,clk_load,jrd}.v and FROM, cores/tcore/sim/l2/ its bench, app/tests/ its host test
     test_tcore.cc (with the renamed register function and operations); no file of cores/tcore is called example_*;
   - no text of cores/tcore (RTL, bench, layer2, TOMLs) names example_ (the modules, the files) or layer2_example, the banner says the core owns the file;
@@ -13,6 +14,7 @@ Copies the working tree (tracked and new files, not build/) into a temporary fol
   - tools/layer2_ports.py check and tools/build_core.sh --stage-only pass for the new core;
   - the example's own files are as they were (a copy, not a move);
   - core.toml `template` is the hash of the new folder (tools/trx64cfg.py template_unchanged), and a change of the core ends the mark (T321 S8);
+  - only the files git tracks are copied: the uncommitted file of cores/example/ is not in cores/tcore/, the mark holds without it (T321 review);
   - a second core is made from the example too (it does not copy the first).
 --bench also runs the new core's layer2 bench (cores/tcore/sim/l2/l2.sh, needs verilator; about a minute).
 """
@@ -51,6 +53,13 @@ def main():
             if rel and os.path.isfile(os.path.join(ROOT, rel)):
                 os.makedirs(os.path.dirname(os.path.join(td, rel)) or td, exist_ok=True)
                 shutil.copy2(os.path.join(ROOT, rel), os.path.join(td, rel))
+        genv = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        genv.update({"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "the tree"]):
+            subprocess.run(["git", "-C", td] + a, capture_output=True, check=True, env=genv)
+        with open(os.path.join(td, "cores", "example", "notes-of-mine.txt"), "w") as f:
+            f.write("not committed\n")
         before = {os.path.relpath(f, td): open(f, "rb").read() for f in files(os.path.join(td, "cores", "example"))}
         tseed = open(os.path.join(td, "trx64.toml")).read()
         seed_name = (re.search(r'(?m)^name\s*=\s*"([^"]*)"', tseed) or [None, None])[1]
@@ -108,6 +117,7 @@ def main():
         # the mark of an unchanged template (audit A30): set as made, gone with the first change
         tm = [sys.executable, "-I", "-c", "import sys; sys.path.insert(0, 'tools'); import trx64cfg; print(trx64cfg.template_unchanged('tcore'))"]
         r1 = run(tm, td)
+        check(not os.path.exists(os.path.join(core, "notes-of-mine.txt")), "only the files git tracks are copied: the uncommitted cores/example/notes-of-mine.txt is not")
         with open(os.path.join(core, "logo", "icon.rgb565"), "r+b") as f:
             f.write(b"\x12\x34")
         r2 = run(tm, td)

@@ -4,7 +4,9 @@
 
     python3 tools/new_core.py <id> [--name "My Core"] [--four-cc MYCR] [--repo owner/name]
 
-- copies cores/example/ to cores/<id>/ and renames it (the example's own RTL, cores/example/rtl/, and its layer2 bench, cores/example/sim/l2/, are
+- copies the files of cores/example/ that git tracks to cores/<id>/ (outside a git checkout every file but __pycache__ and override/), so a
+  file of the person's own in cores/example/ that is not committed is not copied and cannot make the template mark of a fresh copy differ from
+  the pushed one, and renames it (the example's own RTL, cores/example/rtl/, and its layer2 bench, cores/example/sim/l2/, are
   copied too: the new core owns them; example_video.v, example_pixw.v, example_dots.v, example_regs.v, example_clk_load.v, example_jrd.v become <id>_*.v, the
   modules and the files that name them follow, so a change of the new core's frame writer or registers touches nothing of the example's): layer2_example.v -> layer2_<id>.v (module layer2_<id>), core.toml (id, name, short),
   app/desc.toml ([core] id, name, title, folder, store), app/sdk.toml ([app] name), app/ue2emu.toml, the register block's ID parameter
@@ -33,6 +35,28 @@ import trx64cfg  # noqa: E402
 
 EXAMPLE_BANNER = "EXAMPLE - owned by this core. Copy, rename and change it to what your core needs; it is not part of the host contract."
 SEEDS = ["README.md", "BUILD.md", "CONTRIBUTING.md", "PROVENANCE.md", "LICENSING.md"]
+
+
+def tracked(rel):
+    """The files git tracks under ROOT/rel, relative to it; None outside a git checkout."""
+    r = subprocess.run(["git", "-C", ROOT, "ls-files", "-z", "--", rel], capture_output=True)
+    if r.returncode:
+        return None
+    return [p[len(rel) + 1:] for p in r.stdout.decode("utf-8", "surrogateescape").split("\0") if p.startswith(rel + "/")]
+
+
+def copy_example(src, dst):
+    """cores/example -> cores/<id>: the tracked files (T321: template_hash then hashes what the pushed tree holds), never __pycache__ or override/."""
+    files = tracked(os.path.relpath(src, ROOT).replace(os.sep, "/"))
+    if files is None:
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "override"))
+        return
+    for rel in files:
+        parts = rel.split("/")
+        if "__pycache__" in parts or "override" in parts or not os.path.lexists(os.path.join(src, *parts)):
+            continue
+        os.makedirs(os.path.join(dst, *parts[:-1]), exist_ok=True)
+        shutil.copy2(os.path.join(src, *parts), os.path.join(dst, *parts), follow_symlinks=False)
 
 
 def sub_file(path, pairs):
@@ -76,7 +100,7 @@ def main(argv):
     src, dst = os.path.join(ROOT, "cores", "example"), os.path.join(ROOT, "cores", cid)
     if os.path.exists(dst):
         raise SystemExit("new_core: cores/%s exists" % cid)
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "override"))
+    copy_example(src, dst)
     os.rename(os.path.join(dst, "layer2_example.v"), os.path.join(dst, "layer2_%s.v" % cid))
     idhex = "32'h" + "".join("%02X" % ord(c) for c in reversed(four))
     sub_file(os.path.join(dst, "layer2_%s.v" % cid), [("module layer2_example (", "module layer2_%s (" % cid),

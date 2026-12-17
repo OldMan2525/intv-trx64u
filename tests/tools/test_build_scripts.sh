@@ -11,6 +11,7 @@
 #   S6  tb_l2.cpp says its picture checks are the example's
 #   S8  pack_core.sh: a relative --bit is passed to the container as an absolute path; --app-only without --bit reaches the container too
 #   T321 S4  pack_core.sh: the app's objects are reused with the same SDK and built from scratch when VERSION's commit or base archive moved
+#   T321 S9  ci/bits.py stage: the published log and reports keep Vivado's "# Running On", "# Current directory" and "| Host" labels, not their values
 set -uo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
@@ -99,4 +100,15 @@ sed -i.bak "s/^base_archive_sha256 .*/base_archive_sha256 $(printf '%064d' 2)/" 
 : > "$t/s4.log"; s4 && s4; rc=$?
 [ "$rc" = 0 ] && [ "$(tr '\n' ' ' < "$t/s4.log")" = "fresh reused " ]
 check $? "T321 S4 pack_core.sh: another base archive builds from scratch once, then reuses (exit $rc, $(tr '\n' ' ' < "$t/s4.log"))"
+# T321 S9 (review): what a green build publishes names neither the machine nor the folder Vivado ran in
+b9="$t/s9/out"; mkdir -p "$b9"
+printf 'bit' > "$b9/example.bit"
+printf '#-----\n# Running On        : buildhost-7\n# Current directory: /cache/gameboy/work/src/build\nPhase 1 Build\n' > "$b9/vivado.log"
+printf '| Tool Version : Vivado v.2024.1\n| Host         : 3f2a running 64-bit Ubuntu\n| Block RAM Tile | 10 |\n' > "$b9/utilization.rpt"
+(cd "$w" && python3 -I ci/bits.py stage example --build "$b9" --to "$t/s9/to" --entry example-0123456789abcdef > "$t/s9.out" 2>&1); rc=$?
+e9="$t/s9/to/example-0123456789abcdef"
+[ "$rc" = 0 ] && ! gzip -dc "$e9/vivado.log.gz" | grep -q -e buildhost -e /cache/gameboy && gzip -dc "$e9/vivado.log.gz" | grep -qx '# Running On: <redacted>' \
+  && grep -qx '| Host: <redacted>' "$e9/utilization.rpt" && ! grep -q 3f2a "$e9/utilization.rpt" && grep -q 'Block RAM Tile' "$e9/utilization.rpt" \
+  && gzip -dc "$e9/vivado.log.gz" | grep -qx 'Phase 1 Build'
+check $? "T321 S9 bits.py stage: the log and the report keep the header labels, not the machine and the folder (exit $rc)"
 [ "$fails" = 0 ] && echo "test_build_scripts: PASS" || { echo "test_build_scripts: $fails FAIL"; exit 1; }

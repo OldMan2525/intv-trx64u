@@ -41,9 +41,15 @@ A core that makes its own clock (an MMCM or a `PLLE2_BASE` fed from one of the h
 for ever (MultiCore #392: a `PLLE2_BASE` behind the host's `cpu_clk` with `RST` tied to 0, and an ack from its domain awaited without a time
 limit, would stop the app at its first access if that PLL ever failed to lock):
 
-- **Hold the PLL in reset until the host's clock is locked.** Its `RST` is the host's reset of the clock it is fed from: `cpu_rst` for `cpu_clk`
-  (`rst_sync` releases it after the host's clock is locked, `blocks/host/top.v:413`), `sys_rst` for `sys_clk` (top.v:226). Never `RST` tied
-  to 0: a PLL whose input clock is not stable when it starts may lock wrong or not at all.
+- **Hold the PLL in reset while its input clock is not stable.** Feed it from `cpu_clk` where you can: `cpu_clk` (100 MHz, the host's
+  `mmcm_ddr`) never changes, and its `RST` is `cpu_rst` (`rst_sync` releases it after that MMCM locked, `blocks/host/top.v:413`).
+  `sys_clk` does change: a System Mode switch (`C64_VIDEOFORMAT`, `blocks/host/mode_ctl.v`) stops it at its `BUFGCE`, reprograms
+  `mmcm_sys` and starts it again at another frequency, and `sys_rst` stays low through the switch on purpose (top.v:224-226, `mc_reconf`).
+  A PLL fed from `sys_clk` therefore takes `RST = sys_rst | mc_halt_s[1]`: the port `mc_halt_s` is the switch's halt in `sys_clk`
+  (top.v:1295-1298), high from before `sys_clk` stops until it runs at the new frequency with `mmcm_sys` and `mmcm_ref` locked again
+  (mode_ctl.v, states S_HALT to S_I2C), so the PLL locks again to the new clock. Its VCO range must hold for the `sys_clk` of every System
+  Mode (31.53 to 32.77 MHz). Never `RST` tied to 0: a PLL whose input clock is not stable when it starts, or changes under it, may lock
+  wrong or not at all.
 - **Run the domain from `LOCKED`.** Hold the logic of the new clock in reset until `LOCKED`, brought into that clock with two flops.
 - **Wait with a time limit.** A request into that domain (a toggle and its ack across the clocks) gives up after a bound in the clock that waits,
   for example a counter of some thousand `cpu_clk`, and reports it (a status bit the app reads); the register window must answer every access

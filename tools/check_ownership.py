@@ -97,13 +97,23 @@ def changes(base, head):
     return res
 
 
+def url_repo(url):
+    """owner/name (lower case) of a remote URL: https://host/owner/name.git, git@host:owner/name.git, ssh://..., or a path; "" when it has no two parts."""
+    u = url.strip().rstrip("/")
+    if u.endswith(".git"):
+        u = u[:-4]
+    parts = [p for p in re.split(r"[/:]", u) if p]
+    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else ""
+
+
 def upstream_main():
-    """(commit, where) of upstream's main as this checkout sees it, ("", why not) when there is none."""
+    """(commit, where) of upstream's main as this checkout sees it, ("", why not) when there is none. A remote is upstream's when it is called
+    upstream or its URL names exactly upstream's owner/name (not a repository whose name only starts with it, such as core-example-foo)."""
     repo = table()[0].lower()
     remotes = [r for r in git("remote", check=False).split() if r]
     named = [r for r in remotes if r == "upstream"]
     for r in remotes:
-        if r not in named and repo in git("remote", "get-url", r, check=False).strip().lower():
+        if r not in named and url_repo(git("remote", "get-url", r, check=False)) == repo:
             named.append(r)
     for r in named:
         c = git("rev-parse", "--verify", "--quiet", "refs/remotes/%s/main^{commit}" % r, check=False).strip()

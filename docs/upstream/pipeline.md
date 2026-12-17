@@ -10,7 +10,7 @@ in a workflow.
 |---|---|
 | push to any branch | the matrix |
 | push to a branch of `[releases] publish_refs` (default `main`) | the matrix, then the pre-release of each core |
-| push of a tag `v<x.y.z>` | the matrix, the pre-release `<core>-v<x.y.z>`, the call of the registry's publish workflow when it is on |
+| push of a tag `v<x.y.z>` | the matrix, the full release `<core>-v<x.y.z>` (not a pre-release: `ci/release.py`), the call of the registry's publish workflow when it is on |
 | pull request from a foreign fork | the matrix on GitHub's runners, Vivado host `none`, no secrets |
 | pull request from a branch of this repository | nothing (the push's run covers it) |
 | a push of only `*.md`, `docs/`, `.claude/` | nothing |
@@ -98,8 +98,9 @@ What a run does:
    or rejects it with the reason (a failed build, a bad work order, key drift). The core lanes run after it.
 5. When a build fails, is cancelled or times out, the builder publishes what it left as the pre-release `bitlog-<entry>-<n>` in this
    repository's Releases: `build.log.gz` (the build job's output), `vivado.log.gz` (the Vivado log) and the reports Vivado wrote
-   (`utilization*.rpt`, `timing.rpt`, `route_status.rpt`). The status `builder/bits-<id>` links it under Details and the rejection of
-   `bitstreams` starts with its URL; the next failed build of the same entry replaces it, and it is deleted once the entry is published
+   (`utilization*.rpt`, `timing.rpt`, `route_status.rpt`), with the builder's own hosts, addresses, paths and variables taken out. The
+   status `builder/bits-<id>` links it under Details and the rejection of `bitstreams` starts with its URL; the next failed build of the
+   same entry replaces it, and it is deleted once the entry is published, or at the builder's first poll 14 days after the build started
    (T321 S9; a `bitlog-*` release is never a bitstream: `ci/bits.py fetch` reads `bit-<entry>` only).
 
 A pull request never reaches the builder (host `none`). A change to the key code reaches the builder from `main` only: until it is there,

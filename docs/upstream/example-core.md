@@ -62,8 +62,10 @@ at every start and every change (MultiCore `coreapp/src/regset.cc`, `regset_comm
 cleared at the next commit, so a `reg_bind` register holds settings only.
 
 The core hooks (`core_hooks.h` of the SDK, the export `corehooks`). The base's start is `init`, every setting applied, `release`, then `start`
-once; a cold reset (the task "Reset", `machine.cold_reset`, and Restart Core) is `init`, the reset-time settings, `[core] reset_ms`, `release`.
-With hooks that do nothing both menu entries do nothing, so the example's `init` and `release` hold and release the machine. `start` applies the
+once. Reset (the task "Reset", `machine.cold_reset`) is `init`, the reset-time settings, `[core] reset_ms`, `release`. Restart Core
+(`machine.restart`) is the core's `cold_start` hook when it has one (the example has none), then `init`, the ROMs, every setting (the live ones
+too), `[core] reset_ms`, `release`; `start` does not run again (MultiCore `coreapp/src/boot.cc`, `boot_restart` and `reload`). With hooks that
+do nothing neither entry resets the machine, so the example's `init` and `release` hold and release the machine. `start` applies the
 stored "Video system" once more: it is the place for what a core sets once at its start (a core with one system and no such setting makes its
 `video_set_system` call and sets its raster bit there).
 

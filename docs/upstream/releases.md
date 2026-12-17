@@ -33,8 +33,9 @@ The `.cor`'s own version: `x.y.z` on a tag, `x.y.z-dev+<sha8>` otherwise (`ci/li
 ## Bitstream entries
 
 Each bitstream the pipeline or `tools/build_local.sh --publish` built is a pre-release `<prefix>bit-<id>-<key>`: `<id>.bit`, `wns.txt`,
-`timing.rpt`, `utilization.rpt`, `route_status.rpt`, `vivado.log.gz`, `key` (entry and commit), `SHA256SUMS`. The pipeline fetches them
-by key. They are never deleted by the cleanup.
+`timing.rpt`, `utilization.rpt`, `route_status.rpt`, `vivado.log.gz`, `key` (entry and commit), `SHA256SUMS`. In the log and the reports,
+Vivado's header lines that name the machine and the folder (`# Running On`, `# Current directory`, `| Host`) keep only their label
+(`ci/bits.py stage`). The pipeline fetches them by key. They are never deleted by the cleanup.
 
 ## The cleanup
 

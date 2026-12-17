@@ -11,8 +11,14 @@ a tag newer than upstream's. Upstream then moves on (ci/b.sh, v0.1.1). Checks:
   O2  after the fork merged upstream's main: the base is upstream's newest commit, ci/b.sh (upstream's change) is not counted as the fork's
   O3  no remote at all (a CI checkout): upstream's main is fetched from [upstream] url, the same base as O2
   O4  --strict is red for the upstream path the fork changed
+  O5  a remote whose URL names trx64-mc/core-example-foo is not upstream's (its main is the fork's own): upstream's main is fetched as in O3;
+      a remote whose URL names trx64-mc/core-example.git is upstream's
+  O6  ci/lint.sh's ownership_warn turns O1's list into one warning (a GitHub annotation) and the list in the run's summary: shown, never red
+The git configuration of the machine is left out (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1): a url.insteadOf or a default branch
+of the person running it changes nothing.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,7 +27,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 fails = 0
 ENV = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GITHUB_")) and k != "BASE_SHA"}
-ENV.update({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+ENV.update({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+            "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"})
 
 
 def check(ok, what):
@@ -87,6 +94,13 @@ def main():
               "O1 the base is the merge-base with upstream/main (upstream's v0.1.0), not the fork's newer tag v0.2.0")
         check("upstream path changed by this fork: tools/a.py" in out and "ci/b.sh" not in out,
               "O1 tools/a.py (the fork's change) is listed, ci/b.sh (upstream's later change) is not")
+        summary = os.path.join(td, "summary.md")
+        fn = "".join(re.findall(r"(?ms)^warn\(\) .*?\n|^ownership_warn\(\) \{.*?^\}\n", open(os.path.join(ROOT, "ci", "lint.sh")).read()))
+        r = subprocess.run(["bash", "-c", fn + 'ownership_warn "$1"', "_", out], capture_output=True, text=True,
+                           env=dict(ENV, GITHUB_ACTIONS="true", GITHUB_STEP_SUMMARY=summary))
+        check(r.returncode == 0 and "::warning::path ownership: 1 upstream path(s)" in r.stdout
+              and "- upstream path changed by this fork: tools/a.py" in open(summary).read(),
+              "O6 lint's ownership_warn: one annotation and the list in the run summary, exit 0")
 
         git(fk, "merge", "-q", "--no-edit", "upstream/main")
         rc, out = own(fk)
@@ -100,6 +114,21 @@ def main():
 
         rc, out = own(fk, "--strict")
         check(rc == 1 and "tools/a.py" in out, "O4 --strict is red for the upstream path the fork changed (exit %d)" % rc)
+
+        foo = os.path.join(td, "gh", "trx64-mc", "core-example-foo.git")
+        git(td, "clone", "-q", "--bare", fk, foo)
+        git(fk, "remote", "add", "origin", foo)
+        git(fk, "fetch", "-q", "origin")
+        rc, out = own(fk)
+        check(rc == 0 and ("fork base %s, the merge-base with main of %s" % (v011[:12], up)) in out and "tools/a.py" in out,
+              "O5 the remote of trx64-mc/core-example-foo is not upstream's: upstream's main is fetched, tools/a.py still listed")
+        mirror = os.path.join(td, "gh", "trx64-mc", "core-example.git")
+        git(td, "clone", "-q", "--bare", up, mirror)
+        git(fk, "remote", "add", "mirror", mirror)
+        git(fk, "fetch", "-q", "mirror")
+        rc, out = own(fk)
+        check(rc == 0 and ("fork base %s, the merge-base with mirror/main" % v011[:12]) in out,
+              "O5 the remote of trx64-mc/core-example.git is upstream's")
         shutil.rmtree(fk)
     print("test_check_ownership: %s" % ("FAILED (%d)" % fails if fails else "ok"))
     return 1 if fails else 0

@@ -27,16 +27,16 @@ request.
 
 ## Every `v*` tag publishes by itself
 
-With `[registry] publish = true`, the push of a tag `v<x.y.z>` runs, after the pre-release, the job `registry` of `pipeline.yml`. It does
-not hold the publish code: it calls the registry's one reusable workflow,
+With `[registry] publish = true`, the push of a tag `v<x.y.z>` runs, after the full release (a tag's release is not a pre-release:
+`ci/release.py`), the job `registry` of `pipeline.yml`. It does not hold the publish code: it calls the registry's one reusable workflow,
 `trx64-mc/registry/.github/workflows/publish-entry.yml`, pinned to a commit. The code lives in the registry; a fork changes nothing but
 its secrets and `trx64.toml`. The job `registry_config` reads `[registry]` (publish, maintainer, and with `state = "maintained"` every
 core of `[fork] cores` as maintained) and hands it to the call.
 
-The registry's workflow reads the published pre-release, downloads every `.cor`, checks it against GitHub's digest and `SHA256SUMS`, writes
+The registry's workflow reads the published release, downloads every `.cor`, checks it against GitHub's digest and `SHA256SUMS`, writes
 `cores/<id>.toml` from the `.cor`'s manifest (id, name, version, IDCODE; the part from the IDCODE; URL, size and SHA-256 from the asset),
 runs the registry's own checks, signs the entries with `REGISTRY_SSH_KEY`, forks the registry into your account with `REGISTRY_TOKEN`
-when needed and opens the pull request. The pre-release carries no `registry-entry.json` any more. The call passes the secrets by name
+when needed and opens the pull request. The release carries no `registry-entry.json` any more. The call passes the secrets by name
 (`REGISTRY_APP_KEY`, `REGISTRY_TOKEN`, `REGISTRY_SSH_KEY`) and the variable `REGISTRY_APP_ID` as an input: `secrets: inherit` does not
 reach a workflow of another owner. Its inputs and the registry's own rules are in the registry's README, "Publish from your release
 workflow". The commit in the `uses:` line is upstream's: upstream moves it, and your fork takes it by merging a release tag ([updates.md](updates.md)).
@@ -54,6 +54,20 @@ compare size and SHA-256 and run `cor_pack.py check` on it.
   the signature verifies against your key, only your cores change and none is of the kind `host`. A pull request holds at most 10 entries.
 
 `maintainers.toml`, the scripts and the workflows of the registry are always the team's.
+
+## A fork whose pipeline stays off
+
+A fork that builds and releases by hand but keeps Actions on for the registration turns off the two workflows that start by themselves,
+once, in the fork:
+
+```
+gh workflow disable pipeline.yml       # every push, tag and pull request
+gh workflow disable vivado-sweep.yml   # every hour
+```
+
+`registry-register.yml` starts only by hand and stays usable; `gh workflow enable <file>` turns a workflow on again. With `pipeline.yml`
+off, a `v*` tag calls nothing: publish the entry from a caller workflow of your own (the registry's README, "Publish from your release
+workflow") or open the pull request by hand (way 1).
 
 ## The token
 

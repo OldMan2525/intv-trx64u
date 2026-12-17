@@ -23,6 +23,22 @@ step() { echo "--- $*"; }
 bad() { echo "LINT RED: $*"; red=1; }
 # a warning: the run stays green; on GitHub it is an annotation of the run too
 warn() { echo "LINT WARNING: $*"; [ -z "${GITHUB_ACTIONS:-}" ] || echo "::warning::$*"; }
+# T321 P5: in a fork, the upstream paths it changed and the overrides whose upstream file moved are a list for the author, never a gate (lint runs
+# check_ownership.py without --strict): one warning, an annotation of the run on GitHub, and the whole list in the run's summary
+ownership_warn() {
+  local list n
+  list="$(printf '%s\n' "$1" | grep -E '^upstream path changed by this fork: |^override .* - (UPSTREAM MOVED|no such upstream file)' || true)"
+  [ -n "$list" ] || return 0
+  n="$(printf '%s\n' "$list" | wc -l | tr -d ' ')"
+  warn "path ownership: $n upstream path(s) or override(s) of this fork can conflict at the next upstream merge (the list: the run summary, the lint log; docs/upstream/layout.md)"
+  [ -z "${GITHUB_STEP_SUMMARY:-}" ] || {
+    echo "### Path ownership"
+    echo
+    echo "What this fork changed of upstream's paths, and the overrides whose upstream file moved: the next merge of an upstream release can conflict here. A list, not a gate."
+    echo
+    printf '%s\n' "$list" | sed 's/^/- /'
+  } >> "$GITHUB_STEP_SUMMARY"
+}
 cd "$ROOT"
 
 case "$group" in
@@ -31,7 +47,10 @@ case "$group" in
     python3 -I tools/trx64cfg.py check || bad "trx64.toml"
     for c in $(cfg fork.cores); do [ -f "cores/$c/core.toml" ] || bad "trx64.toml names the core $c, there is no cores/$c/core.toml"; done
     step "path ownership (ci/upstream.toml)"
-    python3 -I tools/check_ownership.py || bad "path ownership"
+    own="$(python3 -I tools/check_ownership.py 2>&1)" && own_rc=0 || own_rc=$?
+    printf '%s\n' "$own"
+    [ "$own_rc" = 0 ] || bad "path ownership"
+    ownership_warn "$own"
     python3 -I tests/tools/test_check_ownership.py || bad "tests/tools/test_check_ownership.py"
     step "the seeds carry no placeholder"
     for s in README.md BUILD.md CONTRIBUTING.md PROVENANCE.md LICENSING.md; do

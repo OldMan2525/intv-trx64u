@@ -9,7 +9,7 @@ in a workflow.
 | Event | What runs |
 |---|---|
 | push to any branch | the matrix |
-| push to a branch of `[releases] publish_refs` (default `main`) | the matrix, then the pre-release of each core |
+| push to a branch of `[releases] publish_refs` (default `main`) | the matrix, then the pre-release of each core and the registry's `.cor` check of the build (dry run) |
 | push of a tag `v<x.y.z>` | the matrix, the full release `<core>-v<x.y.z>` (not a pre-release: `ci/release.py`), the call of the registry's publish workflow when it is on |
 | pull request from a foreign fork | the matrix on GitHub's runners, Vivado host `none`, no secrets |
 | pull request from a branch of this repository | nothing (the push's run covers it) |
@@ -32,8 +32,9 @@ One run per ref at a time; a newer push waits for the older run.
 | emu | GitHub, emulator image | per core: the `.cor`'s app in ue2emu (identified, started, menu opened and closed) |
 | summary | GitHub | the table of results |
 
-`pipeline.yml` adds the keeper of the rented server, the pre-release ([releases.md](releases.md)), the registry call
-([registry.md](registry.md); the registration is its own workflow, `registry-register.yml`) and the result.
+`pipeline.yml` adds the keeper of the rented server, the pre-release ([releases.md](releases.md)), the registry's `.cor` check of a
+branch build and the registry call of a tag ([registry.md](registry.md); the registration is its own workflow, `registry-register.yml`)
+and the result.
 
 ## Bitstream keys
 

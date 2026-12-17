@@ -3,6 +3,7 @@ name: Pipeline
 # The pipeline of this repository (T279.1 D4: the Kawari core's form, thin). Its work is the matrix (matrix.yml). A push to a branch of
 # trx64.toml [releases] publish_refs or a tag v<x.y.z> then makes the pre-release of every core in this repository's releases (D9;
 # ci/release.py), deletes the older ones, and, with [registry] publish on and a tag, calls the registry's publish workflow (T239.4.5).
+# Such a branch push also runs the registry's .cor check on the .cor files the build made (T321 S3), so a refusal shows before a tag.
 # A pull request from a foreign fork runs here on GitHub's runners only (Vivado host none, no secrets); one from a branch of this
 # repository is the push's run. A documentation-only push starts no run.
 on:
@@ -176,9 +177,22 @@ jobs:
       REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
       REGISTRY_SSH_KEY: ${{ secrets.REGISTRY_SSH_KEY }}
 
+  # T321 S3: the registry's own .cor check (publish-entry.yml with cor-artifact, a dry run: it opens nothing and needs no secret) on the
+  # artifacts deliver-<id> of this run, on a push to a branch of [releases] publish_refs. A .cor the registry would refuse turns the run red
+  # here, before a tag v<x.y.z> exists. The commit in the `uses:` line is upstream's, as in the job registry below.
+  registry_check:
+    name: Registry check of this build's .cor (publish-entry.yml of the registry, dry run)
+    needs: [matrix]
+    if: ${{ !cancelled() && needs.matrix.result == 'success' && needs.matrix.outputs.publish == 'true' && github.ref_type == 'branch' }}
+    permissions:
+      contents: read
+    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@709f92a93b55a6908e4e6b71ac3908b80373fa62
+    with:
+      cor-artifact: deliver-*
+
   summary:
     name: Result
-    needs: [matrix, prerelease, registry_config, registry]
+    needs: [matrix, prerelease, registry_check, registry_config, registry]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:

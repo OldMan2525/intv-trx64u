@@ -25,6 +25,15 @@ The workflow (`tools/registry_register.py`) forks the registry into your account
 `[fork] cores`) and the public key. The table is code-owned: the registry's team reviews and merges it. A re-run reuses the open pull
 request.
 
+## Every build of `main` is checked first
+
+A push to a branch of `[releases] publish_refs` (default `main`) runs the job `registry_check` of `pipeline.yml`: it calls the registry's
+`publish-entry.yml` with `cor-artifact: deliver-*`, so the registry's own checks run on the `.cor` files this build made (the artifacts
+`deliver-<id>`), as a dry run that opens nothing and needs no secret. A `.cor` the registry would refuse (its manifest, the bitstream's
+IDCODE, the hooks, a version that is not SemVer) turns that run red, before a tag `v<x.y.z>` exists. The written entries are the run's
+artifact `registry-entries`. The check runs whether `[registry] publish` is on or not. The registry's `.cor` check takes its tools from
+the newest SDK release at each run, not from the commit in the `uses:` line.
+
 ## Every `v*` tag publishes by itself
 
 With `[registry] publish = true`, the push of a tag `v<x.y.z>` runs, after the full release (a tag's release is not a pre-release:

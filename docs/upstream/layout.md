@@ -24,8 +24,10 @@ Upstream changes only upstream paths, and a fork changes only fork paths. Then a
 `python3 tools/check_ownership.py` checks it:
 
 - In upstream it is red for a commit that changes a fork path. Upstream creates the seeds once and never changes them.
-- In a fork it lists every upstream path the fork changed since the last upstream tag it merged, and every override whose upstream
-  file moved. Those are the files that can conflict at the next merge. `--strict` makes such a change red.
+- In a fork it lists every upstream path the fork changed since its merge-base with upstream's `main`, and every override whose upstream
+  file moved. Those are the files that can conflict at the next merge. `--strict` makes such a change red. Upstream's `main` is the remote
+  `upstream`, else a remote whose URL names upstream's repository (`ci/upstream.toml`), else it is fetched from GitHub (`[upstream] url` of `ci/upstream.toml`, default `https://github.com/<repository>.git`). Not a tag:
+  a fork's own `v` tags share the namespace with upstream's (T321 S7).
 
 ## `trx64.toml`
 

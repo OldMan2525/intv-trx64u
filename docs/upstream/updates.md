@@ -48,6 +48,18 @@ into a machine's halt holds the machine from power-on; see "The halt rule" in [c
 
 A core made with `new_core.py` after this release needs nothing: it has its own `rtl/<id>_*.v`.
 
+**The example 0.1.5 (T321 P6).** The merge changes `cores/example/` only; a core made from an earlier example keeps its own copies and is not
+changed. What the example does now, for a core that wants the same (each is in [example-core.md](example-core.md)):
+- its core hooks `init` and `release` hold and release the machine (CTRL b0): with hooks that do nothing, the base's Reset and Restart Core do
+  nothing;
+- the setting "Video system" and the `start` hook: `board->video_set_system` and a raster of 263 lines for 60 Hz, no `io->video_format`
+  ([core-guide.md](core-guide.md), "60 Hz");
+- the test picture is in a register of its own (PICTURE 0x0A2), not in CTRL b3:2: a `reg_bind` register is written whole at every commit;
+- `rtl/example_jrd.v`: `trx_j_rdata` reads the register window over JTAG (it was 0);
+- the layer2 bench drives `cw_*` through the host's two register stages and reads the window over JTAG; the app has a host test
+  (`app/tests/test_example.cc`, run by `ci/lint.sh core:<id>`).
+A core made with this `new_core.py` gets core.toml `template` (lint warns while the core is the example unchanged) and its own `app/tests/`.
+
 ## The SDK pin (D7)
 
 The SDK of TRX64U MultiCore (headers, base archives, `descrec.py`, `cor_pack.py`, `app_build.py`, the menu simulator) is not in git.

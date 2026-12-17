@@ -5,12 +5,14 @@
     python3 tools/new_core.py <id> [--name "My Core"] [--four-cc MYCR] [--repo owner/name]
 
 - copies cores/example/ to cores/<id>/ and renames it (the example's own RTL, cores/example/rtl/, and its layer2 bench, cores/example/sim/l2/, are
-  copied too: the new core owns them; example_video.v, example_pixw.v, example_dots.v, example_regs.v, example_clk_load.v become <id>_*.v, the
+  copied too: the new core owns them; example_video.v, example_pixw.v, example_dots.v, example_regs.v, example_clk_load.v, example_jrd.v become <id>_*.v, the
   modules and the files that name them follow, so a change of the new core's frame writer or registers touches nothing of the example's): layer2_example.v -> layer2_<id>.v (module layer2_<id>), core.toml (id, name, short),
   app/desc.toml ([core] id, name, title, folder, store), app/sdk.toml ([app] name), app/ue2emu.toml, the register block's ID parameter
   (the four characters, byte 0 first) and gateware.toml's identity;
 - renames the core's library too (app/sdk.toml [[library]], desc.toml hooks and op, lib/example.cc -> lib/<id>.cc, its register function,
-  operation and state names);
+  operation and state names) and its host test (app/tests/test_example.cc -> app/tests/test_<id>.cc);
+- writes core.toml `template`: the hash of the new folder (tools/trx64cfg.py template_hash). While the folder is still the example's content
+  under a new name, lint warns and the pipeline's releases of the core say so (T321 S8, audit A30); the first change of the core ends it;
 - the first run writes trx64.toml [fork] cores = ["<id>"] (cores/example stays: it is upstream's folder, a merge keeps it in step) and renders
   README.md, BUILD.md, CONTRIBUTING.md, PROVENANCE.md and LICENSING.md from docs/upstream/templates/<name>.in with the core's name, id and
   repository (@CORE_ID@, @CORE_NAME@, @REPO@, @UPSTREAM@); ci/lint.sh fails on any @NAME@ left;
@@ -100,14 +102,21 @@ def main(argv):
     # the core's library (its code, lib/): not "example" any more
     os.rename(os.path.join(dst, "app", "lib", "example.cc"), os.path.join(dst, "app", "lib", "%s.cc" % cid))
     sub_file(os.path.join(dst, "app", "lib", "%s.cc" % cid), [("example_register", "%s_register" % cid), ("example.save", "%s.save" % cid),
+                                                              ("example.set_system", "%s.set_system" % cid),
                                                               ("example.frames", "%s.frames" % cid), ("library `example`", "library `%s`" % cid)])
+    os.rename(os.path.join(dst, "app", "tests", "test_example.cc"), os.path.join(dst, "app", "tests", "test_%s.cc" % cid))
+    sub_file(os.path.join(dst, "app", "tests", "test_%s.cc" % cid), [("example_register", "%s_register" % cid), ("example.save", "%s.save" % cid),
+                                                                     ("example.set_system", "%s.set_system" % cid),
+                                                                     ("example.frames", "%s.frames" % cid), ("test_example", "test_%s" % cid)])
     sub_file(os.path.join(dst, "app", "sdk.toml"), [('[[library]]\nname = "example"\nsources = ["example.cc"', '[[library]]\nname = "%s"\nsources = ["%s.cc"' % (cid, cid)),
                                                     ('register = "example_register"', 'register = "%s_register"' % cid),
                                                     ("the core's own library `example`", "the core's own library `%s`" % cid),
                                                     ("the operation example.save", "the operation %s.save" % cid),
                                                     ("the state example.frames", "the state %s.frames" % cid)])
     sub_file(os.path.join(dst, "app", "desc.toml"), [('hooks = "example"', 'hooks = "%s"' % cid), ('op = "example.save"', 'op = "%s.save"' % cid),
+                                                     ("example.set_system", "%s.set_system" % cid),
                                                      ("the library example (lib/example.cc)", "the library %s (lib/%s.cc)" % (cid, cid))])
+    sub_file(os.path.join(dst, "app", "gateware.toml"), [("example.set_system", "%s.set_system" % cid)])
     # the example's own RTL and bench: file names, module names and the ID follow the new core (nothing of it stays "example_")
     own = ("rtl", "sim")
     for sub in own:
@@ -125,8 +134,11 @@ def main(argv):
             f = "layer2_example.v"
         elif rel == "app/lib/%s.cc" % cid:
             f = "example.cc"
+        elif rel == "app/tests/test_%s.cc" % cid:
+            f = "test_example.cc"
         return (d + "/" if d else "") + f
-    owned = ["layer2_%s.v" % cid, "app/sdk.toml", "app/desc.toml", "app/gateware.toml", "app/ue2emu.toml", "app/lib/%s.cc" % cid] + \
+    owned = ["layer2_%s.v" % cid, "app/sdk.toml", "app/desc.toml", "app/gateware.toml", "app/ue2emu.toml", "app/lib/%s.cc" % cid,
+             "app/tests/test_%s.cc" % cid] + \
         [os.path.relpath(os.path.join(dp, f), dst) for sub in own for dp, _, fs in os.walk(os.path.join(dst, sub)) for f in fs]
     for rel in owned:
         pth = os.path.join(dst, rel)
@@ -134,22 +146,25 @@ def main(argv):
         s = s.replace(EXAMPLE_BANNER, "Made from the example core's file (@@SRC:%s@@). Owned by this core, yours to change; it is not part of the host contract."
                       % source_of(rel).replace("example", "EXAMPLE"))
         open(pth, "w", encoding="utf-8").write(s)
-    for rel in ["core.toml", "layer2_%s.v" % cid, "app/gateware.toml", "app/ue2emu.toml", "app/desc.toml"] + \
+    for rel in ["core.toml", "layer2_%s.v" % cid, "app/gateware.toml", "app/ue2emu.toml", "app/desc.toml", "app/lib/%s.cc" % cid] + \
             [os.path.relpath(os.path.join(dp, f), dst) for sub in own for dp, _, fs in os.walk(os.path.join(dst, sub)) for f in fs]:
         pth = os.path.join(dst, rel)
         s = open(pth, encoding="utf-8").read()
-        s = re.sub(r"\bexample_(video|pixw|dots|regs|clk_load)", lambda m: "%s_%s" % (cid, m.group(1)), s)
+        s = re.sub(r"\bexample_(video|pixw|dots|regs|clk_load|jrd)", lambda m: "%s_%s" % (cid, m.group(1)), s)
         if rel.startswith(own):
             s = s.replace("layer2_example", "layer2_%s" % cid).replace("504D5845", idhex[4:]).replace('"EXMP"', '"%s"' % four).replace("cores/example/", "cores/%s/" % cid)
+            s = s.replace("lib/example.cc", "lib/%s.cc" % cid)
             s = s.replace("The layer2 bench of the example core", "The layer2 bench of the %s core" % name).replace("of the example core", "of the %s core" % name)
         open(pth, "w", encoding="utf-8").write(s)
     # comments that name the module, the folder or the ID of the example
-    for rel in ("core.toml", "app/gateware.toml", "app/ue2emu.toml", "layer2_%s.v" % cid, "app/sdk.toml", "app/desc.toml", "app/lib/%s.cc" % cid):
+    for rel in ("core.toml", "app/gateware.toml", "app/ue2emu.toml", "layer2_%s.v" % cid, "app/sdk.toml", "app/desc.toml", "app/lib/%s.cc" % cid,
+                "app/tests/test_%s.cc" % cid):
         pth = os.path.join(dst, rel)
         s = open(pth, encoding="utf-8").read()
         for old, new in (("cores/example/layer2_example.v", "cores/%s/layer2_%s.v" % (cid, cid)), ("layer2_example.v", "layer2_%s.v" % cid),
                          ("check example", "check %s" % cid), ('ID "EXMP"', 'ID "%s"' % four), ("504D5845", idhex[4:]),
-                         ("example_register", "%s_register" % cid), ("cores/example/", "cores/%s/" % cid),
+                         ("example_register", "%s_register" % cid), ("cores/example/", "cores/%s/" % cid), ("lib/example.cc", "lib/%s.cc" % cid),
+                         ("The host test of the example core's library", "The host test of the %s core's library" % name),
                          ("(the example: ", "(this core: "), ("The example core of core-example", "The %s core, made from the example core of core-example" % name),
                          ("The code of the example core", "The code of the %s core" % name), ("The example core", "The %s core" % name), ("of the example core", "of the %s core" % name)):
             s = s.replace(old, new)
@@ -164,6 +179,15 @@ def main(argv):
             if "@@SRC:" in s:
                 s = re.sub(r"@@SRC:(.*?)@@", lambda m: "cores/example/" + m.group(1).replace("EXAMPLE", "example"), s)
                 open(pth, "w", encoding="utf-8").write(s)
+    # the mark of an unchanged template: the hash of the folder as made, beside the version (it is not a build value: ci/keys.py leaves it out)
+    t = open(os.path.join(dst, "core.toml"), encoding="utf-8").read()
+    t, k = re.subn(r'(?m)^(version\s*=\s*"[^"]*".*\n)',
+                   lambda m: m.group(1) + '# the hash of this folder as tools/new_core.py made it from the example: while it holds, lint warns and the releases say\n'
+                   '# "unchanged example" (T321 S8). Delete the line, or change the core, and the mark is gone.\n'
+                   'template     = "%s"\n' % trx64cfg.template_hash(cid), t, count=1)
+    if k != 1:
+        raise SystemExit("new_core: no version line in %s" % os.path.relpath(os.path.join(dst, "core.toml"), ROOT))
+    open(os.path.join(dst, "core.toml"), "w", encoding="utf-8").write(t)
     # trx64.toml: the cores line (the first core replaces the example's list, a further one is added) and the repository's name
     tp = trx64cfg.path()
     t = open(tp).read()

@@ -8,7 +8,8 @@
                                                 [releases] keep_prereleases (release and tag); a tag release and a bitstream entry are kept
 
 The tag is <prefix><id>-<sha8>; a tag v<x.y.z> gives <prefix><id>-v<x.y.z>. manifest.json: "version" (the .cor's own: x.y.z on a tag, else x.y.z-dev+<sha8> of core.toml's version),
-core, name, commit, ref, source repository, tag, every file with its SHA-256 and size, the bitstream entry and the SDK. The releases repository
+core, name, commit, ref, source repository, tag, every file with its SHA-256 and size, the bitstream entry and the SDK; "template": true and a first
+line in the release text while the core is the example unchanged under a new name (tools/trx64cfg.py template_unchanged, T321 S8). The releases repository
 is [releases] repository (empty: this one; another one needs BUILDS_TOKEN). env: GITHUB_SHA, GITHUB_REF_NAME, GITHUB_REF_TYPE,
 GITHUB_REPOSITORY, the token.
 """
@@ -60,12 +61,17 @@ def prerelease(dirs):
             man = {"version": version, "core": cid, "name": dj["name"], "commit": sha, "ref": ref,
                    "source": src, "tag": tag, "bitstream": dj["bitstream"], "sdk": dj["sdk"],
                    "files": {n: {"sha256": ghrel.sha256_file(p), "size": os.path.getsize(p)} for n, p in sorted(files.items())}}
+            tmpl = cid != "example" and trx64cfg.template_unchanged(cid)
+            if tmpl:
+                man["template"] = True
             mp = os.path.join(td, "manifest.json")
             with open(mp, "w") as f:
                 json.dump(man, f, indent=2, sort_keys=True)
                 f.write("\n")
             files["manifest.json"] = mp
-            body = ("%s of core `%s` (%s %s) from commit `%s` of %s, made by its pipeline: %s.cor, manifest.json, "
+            body = ("Unchanged example: `%s` is core-example's example core under a new name (core.toml `template`); it shows the example's "
+                    "test picture.\n\n" % cid if tmpl else "") + \
+                   ("%s of core `%s` (%s %s) from commit `%s` of %s, made by its pipeline: %s.cor, manifest.json, "
                     "SHA256SUMS. Bitstream entry `%s`, SDK %s." % (
                         "Release" if tv else "Pre-release", cid, dj["name"], version, sha[:8], src, cid, dj["bitstream"]["entry"], dj["sdk"].get("sdk_release", "?")))
             try:

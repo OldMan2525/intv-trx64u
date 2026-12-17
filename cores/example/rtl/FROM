@@ -12,3 +12,11 @@ files = [
   "example_pixw.v",
   "example_regs.v",
 ]
+
+# a file that came later, from another repository (T321 S8): the JTAG read of the window
+[[later]]
+repository = "Jondalar/TRX64U-MC-GameBoy"
+commit = "12516712667647a67052735ee80fc364221af8a6"
+source = "cores/gameboy/rtl/trx_jrd.v"
+edits = ["renamed trx_jrd -> example_jrd", "the example's banner and header"]
+files = ["example_jrd.v"]

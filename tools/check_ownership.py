@@ -19,7 +19,8 @@ fork mode (any other repository): lists every upstream path the fork changed sin
 The mode comes from --mode, else from the tree itself: a trx64.toml [fork] cores that names a core other than "example" is a clone that ran
 tools/new_core.py, a fork whatever its origin says (a local clone of upstream has upstream's URL as origin); else from GITHUB_REPOSITORY, else
 from the URL of the git remote origin. --base defaults to the push's
-`before` (env BASE_SHA) in upstream mode (no base = the root commit) and to the merge-base with upstream's main in fork mode (none: nothing is
+`before` (env BASE_SHA) in upstream mode (no `before`, as on a branch's first push: the merge-base with upstream's main; none either:
+the root commit) and to the merge-base with upstream's main in fork mode (none: nothing is
 compared, and the run says so).
 """
 import fnmatch
@@ -44,6 +45,12 @@ def git(*a, check=True):
 def table():
     t = trx64cfg.toml_load(os.path.join(ROOT, "ci", "upstream.toml"))
     return t["upstream"]["repository"], t["owners"]["upstream"], t["owners"]["fork"], t["owners"]["seeds"]
+
+
+def frozen():
+    """{seed path: git blob id} from ci/upstream.toml [owners] frozen ("<path> <blob>"): the text a seed keeps in upstream mode."""
+    t = trx64cfg.toml_load(os.path.join(ROOT, "ci", "upstream.toml"))
+    return dict(x.split(" ", 1) for x in t["owners"].get("frozen", []))
 
 
 def upstream_url():
@@ -188,6 +195,10 @@ def main(argv):
     if base is None:
         if mode == "upstream":
             base = os.environ.get("BASE_SHA", "")
+            if not commit_ok(base):
+                # the first push of a branch has no `before` (all zeros): compare with upstream's main, so a branch that changes a seed is red on
+                # its own run and not first on main after the merge (T321, core-example main run 50054844160)
+                base, why = fork_base(head)
         else:
             base, why = fork_base(head)
     if not commit_ok(base):
@@ -204,13 +215,18 @@ def main(argv):
               % (mode, this_repo() or "?", repo, (base or "root")[:12], head, len(rows)))
     if mode == "upstream":
         bad = []
+        fz = frozen()
         for st, p, old in rows:
             for q in {p, old}:
-                if owner(q, up, fk) == "fork" and st != "A":
+                if owner(q, up, fk) == "fork" and st != "A" and q not in fz:   # a frozen seed is checked by its state below
                     bad.append("%s %s" % (st, q))
+        for q, blob in sorted(fz.items()):
+            now = git("rev-parse", "--verify", "--quiet", "%s:%s" % (head, q), check=False).strip()
+            if now != blob:
+                bad.append("%s %s" % ("D" if not now else "M", q))
         for b in sorted(set(bad)):
             print("RED upstream changed the fork path %s (a fork that changed it conflicts at the next merge; %s)"
-                  % (b, "a seed is created once and never changed" if b.split(" ", 1)[1] in seeds else "ci/upstream.toml"))
+                  % (b, "a seed keeps its frozen text, ci/upstream.toml frozen" if b.split(" ", 1)[1] in seeds else "ci/upstream.toml"))
         if bad:
             return 1
         print("ownership: green - no fork path changed (created: %d)" % sum(1 for st, p, _ in rows if st == "A" and owner(p, up, fk) == "fork"))

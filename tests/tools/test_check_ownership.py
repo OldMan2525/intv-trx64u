@@ -14,6 +14,8 @@ a tag newer than upstream's. Upstream then moves on (ci/b.sh, v0.1.1). Checks:
   O5  a remote whose URL names trx64-mc/core-example-foo is not upstream's (its main is the fork's own): upstream's main is fetched as in O3;
       a remote whose URL names trx64-mc/core-example.git is upstream's
   O6  ci/lint.sh's ownership_warn turns O1's list into one warning (a GitHub annotation) and the list in the run's summary: shown, never red
+  O7  upstream mode on a branch's first push (BASE_SHA all zeros) compares with upstream's main: a changed seed is red there, not first on main
+  O8  a seed listed in ci/upstream.toml frozen is checked by its text at HEAD: another text is red, a push that only puts it back is green
 The git configuration of the machine is left out (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1): a url.insteadOf or a default branch
 of the person running it changes nothing.
 """
@@ -73,6 +75,7 @@ def main():
         for f in ("tools/check_ownership.py", "tools/trx64cfg.py"):
             put(up, f, open(os.path.join(ROOT, f)).read())
         t = open(os.path.join(ROOT, "ci", "upstream.toml")).read()
+        t = re.sub(r"(?ms)^frozen = \[.*?^\]\n", "frozen = []\n", t)   # this tree's seeds are not in the test's repositories; O8 sets its own
         put(up, "ci/upstream.toml", t.replace("[upstream]\n", '[upstream]\nurl = "%s"\n' % up, 1))
         put(up, "tools/a.py", "a = 1\n")
         put(up, "ci/b.sh", "b=1\n")
@@ -130,6 +133,35 @@ def main():
         check(rc == 0 and ("fork base %s, the merge-base with mirror/main" % v011[:12]) in out,
               "O5 the remote of trx64-mc/core-example.git is upstream's")
         shutil.rmtree(fk)
+
+        zeros = dict(ENV, BASE_SHA="0" * 40)   # the first push of a branch: GitHub's `before` is all zeros
+        def own_up(*a):
+            r = subprocess.run([sys.executable, "-I", "tools/check_ownership.py", "--mode", "upstream"] + list(a), cwd=up, capture_output=True,
+                               text=True, env=zeros)
+            return r.returncode, r.stdout + r.stderr
+        rc, out = own_up()
+        check(rc == 0 and "0 paths changed" in out, "O7 upstream's main itself with no `before`: nothing changed, green (exit %d)" % rc)
+        git(up, "checkout", "-q", "-b", "feat")
+        put(up, "trx64.toml", '[fork]\nname = "core-example"\ncores = ["example"]\n# a changed seed\n')
+        put(up, "tools/c.py", "c = 1\n")
+        commit(up, "a branch that changes a seed")
+        rc, out = own_up()
+        check(rc == 1 and "RED upstream changed the fork path M trx64.toml" in out and "tools/c.py" not in out.split("RED", 1)[-1],
+              "O7 a branch's first push (no `before`) that changes a seed is red against upstream's main (exit %d)" % rc)
+
+        blob = git(up, "rev-parse", "main:trx64.toml")
+        cfg = open(os.path.join(up, "ci", "upstream.toml")).read().replace("frozen = []\n", 'frozen = ["trx64.toml %s"]\n' % blob)
+        put(up, "ci/upstream.toml", cfg)
+        changed = commit(up, "the seed's frozen text")
+        rc, out = own_up()
+        check(rc == 1 and "RED upstream changed the fork path M trx64.toml" in out,
+              "O8 a seed whose text is not the frozen one is red (exit %d)" % rc)
+        git(up, "checkout", "-q", "main", "--", "trx64.toml")
+        commit(up, "the seed put back")
+        r = subprocess.run([sys.executable, "-I", "tools/check_ownership.py", "--mode", "upstream"], cwd=up, capture_output=True, text=True,
+                           env=dict(ENV, BASE_SHA=changed))
+        check(r.returncode == 0 and "RED" not in r.stdout + r.stderr,
+              "O8 a push that only puts a seed back to its frozen text is green, though its diff changes the seed (exit %d)" % r.returncode)
     print("test_check_ownership: %s" % ("FAILED (%d)" % fails if fails else "ok"))
     return 1 if fails else 0
 

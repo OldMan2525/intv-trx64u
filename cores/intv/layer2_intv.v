@@ -275,7 +275,7 @@ module layer2_intv (
     assign c64_leds = 5'd0;
 
     wire [31:0] fb_base, fb_stride, frames, cart_len, cfg_len;
-    wire [7:0]  fb_latest, fb_seq, status, cfg0, cfg1, ld_err, ld_fmt, ld_ctrl, ld_d;
+    wire [7:0]  fb_latest, fb_seq, status, cfg0, cfg1, vmode, ld_err, ld_fmt, ld_ctrl, ld_d;
     wire [15:0] fb_over, pad1, pad2;
     wire [27:0] ld_a;
     wire        ld_tgl, ld_done_tgl;
@@ -286,7 +286,7 @@ module layer2_intv (
         .build(usr_access), .ddr_cal(ddr_cal), .px_we(px_we), .px_re(px_re), .px_rdata(px_rdata),
         .ev_vsync(px_ev_vsync), .ev_flip(px_ev_flip), .ctrl(ctrl), .status(status), .info(frames),
         .fb_latest(fb_latest), .fb_seq(fb_seq), .fb_over(fb_over), .fb_base(fb_base), .fb_stride(fb_stride),
-        .cfg0(cfg0), .cfg1(cfg1), .ld_err(ld_err), .ld_fmt(ld_fmt), .ld_ctrl(ld_ctrl), .cart_len(cart_len), .cfg_len(cfg_len),
+        .cfg0(cfg0), .cfg1(cfg1), .vmode(vmode), .ld_err(ld_err), .ld_fmt(ld_fmt), .ld_ctrl(ld_ctrl), .cart_len(cart_len), .cfg_len(cfg_len),
         .pad1(pad1), .pad2(pad2), .ld_tgl(ld_tgl), .ld_a(ld_a), .ld_d(ld_d), .ld_done_tgl(ld_done_tgl), .mem_diag(mem_diag)
     );
 
@@ -353,28 +353,29 @@ module layer2_intv (
     );
 
     // ---------------------------------------------------------------- the raster the host's scaler locks to
-    // Colour 0, not tied to the picture, never stops. Its line count sets the outputs' rate (blocks/host/av_rgb.v: 60 Hz below 288 lines, MultiCore
-    // T259 D38): 263 lines for the 60 Hz System Modes, 312 for the 50 Hz ones (0 PAL, 3 NTSC-50: the PAL VIC's 504 x 312). The outputs' frame
-    // rate follows this raster while the machine runs at its own 59.93 Hz (intv_pll), so a frame is dropped or shown twice each time the two
-    // drift one frame apart (a stutter in scrolling games): the line length is picked to match. NTSC (sys_clk 32,725,694 Hz): 519 dots,
-    // 59.937 Hz, one slip in about 5 minutes (520 dots, 59.83 Hz, slipped every 10 s); PAL-60 (32,765,152 Hz): 520 dots, 59.90 Hz.
-    // The app sets the System Mode from the core's "Video system" setting.
-    (* ASYNC_REG = "TRUE" *) reg [1:0] vm_a = 2'b00, vm_b = 2'b00;
-    wire       r60 = (vm_b == 2'd1) || (vm_b == 2'd2);
+    // Colour 0, not tied to the picture, never stops. Its line count sets the A/V port's rate (blocks/host/av_rgb.v: 60 Hz below 288 lines,
+    // MultiCore T259 D38). As Alex's SNES and our Vectrex (vectrex-trx64u-dev host-0.3.3): the System Mode stays PAL (sys_clk 31.5278 MHz,
+    // the HDMI synthesizer's reference); "Video system" asks the host for the 50 / 60 Hz HDMI row (picture_set_system) and sets VMODE b0
+    // here. 60 Hz: 501 x 263 dots of 4 sys_clk = 2004 x 263 = 59.82 Hz, the line av_rgb.v makes for (s60, vmode 0) (HT4 2004); 50 Hz:
+    // 504 x 312 = 2016 x 312 = 50.12 Hz. The old raster followed vmode_sys, which the app never moved (no C64_VIDEOFORMAT write), so it
+    // stayed PAL and the menu ran at 50 Hz, cut top and bottom; and its 9-bit dx truncated 518/519 (10-bit now). vmode_sys is unused.
+    (* ASYNC_REG = "TRUE" *) reg [1:0] r60_s = 2'b11;
+    always @(posedge sys_clk) r60_s <= {r60_s[0], vmode[0]};
+    wire       r60 = r60_s[1];
     reg [1:0] dph = 2'd0;
-    reg [8:0] dx = 9'd0, dy = 9'd0;
+    reg [9:0] dx = 10'd0;
+    reg [8:0] dy = 9'd0;
     always @(posedge sys_clk) begin
-        vm_a <= vmode_sys; vm_b <= vm_a;
         dph <= dph + 2'd1;
         if (dph == 2'd3) begin
-            if (dx >= (vm_b == 2'd1 ? 9'd518 : vm_b == 2'd2 ? 9'd519 : 9'd503)) begin
-                dx <= 9'd0;
+            if (dx >= (r60 ? 10'd500 : 10'd503)) begin
+                dx <= 10'd0;
                 dy <= (dy >= (r60 ? 9'd262 : 9'd311)) ? 9'd0 : dy + 9'd1;
-            end else dx <= dx + 9'd1;
+            end else dx <= dx + 10'd1;
         end
     end
     assign pix_color = 4'd0;
-    assign pix_x = {1'b0, dx};
+    assign pix_x = dx;
     assign pix_y = dy;
 
     // ---------------------------------------------------------------- a load on every clock port (MultiCore's DDT cores do the same)

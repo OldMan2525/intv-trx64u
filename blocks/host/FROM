@@ -11,7 +11,7 @@ files = [
   "av_rgb.v",
   "bling_io.v",
   "bling_keyboard.v",
-  "bootrom_pkg.vhd",
+  "bootrom_pkg.vhd (from bootrom_core_pkg.vhd)",
   "c64_text.v",
   "c64u_keyboard.v",
   "cache_cfg_pkg.vhd",

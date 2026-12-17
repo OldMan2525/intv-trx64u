@@ -158,14 +158,15 @@ jobs:
           PY
 
   # `secrets: inherit` does not reach a workflow of another owner (trx64-mc/registry): the secrets are passed by name. The call is pinned to a
-  # commit of the registry; the workflow runs its own code from that commit. A fork changes only its secrets and trx64.toml.
+  # commit of the registry; the workflow runs its own code from that commit, and its .cor check takes cor_pack, descrec and libtab from the
+  # newest SDK release (registry #22, T321 S1). A fork changes only its secrets and trx64.toml.
   registry:
     name: Registry entries (publish-entry.yml of the registry)
     needs: [matrix, prerelease, registry_config]
     if: ${{ !cancelled() && needs.prerelease.result == 'success' && needs.matrix.outputs.registry == 'true' && needs.registry_config.outputs.publish == 'true' }}
     permissions:
       contents: read
-    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@d7420ea10abfd76618462859371049f34ea980a4
+    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@02f5690c99d2cd00f9ba2dfbb02f2260ae8275c7
     with:
       release: ${{ needs.prerelease.outputs.tags }}
       release-repository: ${{ needs.registry_config.outputs.release_repository }}
@@ -179,14 +180,14 @@ jobs:
 
   # T321 S3: the registry's own .cor check (publish-entry.yml with cor-artifact, a dry run: it opens nothing and needs no secret) on the
   # artifacts deliver-<id> of this run, on a push to a branch of [releases] publish_refs. A .cor the registry would refuse turns the run red
-  # here, before a tag v<x.y.z> exists. The commit in the `uses:` line is upstream's, as in the job registry below.
+  # here, before a tag v<x.y.z> exists. The `uses:` line pins the same registry commit as the job registry above.
   registry_check:
     name: Registry check of this build's .cor (publish-entry.yml of the registry, dry run)
     needs: [matrix]
     if: ${{ !cancelled() && needs.matrix.result == 'success' && needs.matrix.outputs.publish == 'true' && github.ref_type == 'branch' }}
     permissions:
       contents: read
-    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@709f92a93b55a6908e4e6b71ac3908b80373fa62
+    uses: trx64-mc/registry/.github/workflows/publish-entry.yml@02f5690c99d2cd00f9ba2dfbb02f2260ae8275c7
     with:
       cor-artifact: deliver-*
 

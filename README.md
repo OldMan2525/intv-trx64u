@@ -22,7 +22,7 @@ started by the host menu and returning to it ([ADR-0065 of MultiCore](https://gi
    [docs/upstream/build-local.md](docs/upstream/build-local.md)),
    or give the pipeline a Vivado ([docs/upstream/runner-local.md](docs/upstream/runner-local.md),
    [docs/upstream/runner-ephemeral.md](docs/upstream/runner-ephemeral.md)).
-4. A push to `main` publishes the pre-release `mycore-<sha8>` with `mycore.cor`, `manifest.json` and
+4. A push to `main` publishes the pre-release `mycore-<sha8>` with `mycore.cor`, `manifest.json`, `registry-entry.json` and
    `SHA256SUMS` in your releases.
 
 The settings of the fork on GitHub (Actions, the environment `vivado`): [docs/upstream/fork.md](docs/upstream/fork.md).

@@ -121,7 +121,7 @@ apply are null or zero. The ones every core fills:
 | `register_ops` | the core's contributor: registers the names the descriptor uses |
 | `caps`, `ncaps` | what the machine has (`iec`, `drive_a`, `cartridge`...): a library can be refused for lack of it, and a linked library's operations are registered only for a core that names its capability (`libtab_register_ops`, `libtab.cc`) |
 
-Optional records (each is a pointer to a spec struct): `romset`, `window_media`, `sector_media`, `mouse`, `fbwin`, `rawkeys`, `pad`, `report_regs`,
+Optional records (each is a pointer to a spec struct): `romset`, `window_media`, `sector_media`, `mouse`, `fbwin` (and `fbwin60`), `rawkeys`, `pad`, `report_regs`,
 `menu_rec`. Their headers (`romset.h`, `winslot.h`, `sectors.h`, `mousesink.h`, `fbwin.h`, `rawkeys.h`, `pad.h`, `corereport.h`, `descrec.h`) say what each
 one does. `own_volume` removes the generic Volume item for a core with a mixer of its own; `live_ms` and `menu_first` are for a core with no picture (the
 diag core).
@@ -319,7 +319,7 @@ static const FileType filetypes[2 + CBM1541_NFILETYPES] = {
   | 9 report registers | `[[report_reg]]` | report_regs |
   | 10 raw keys | `[rawkeys]` | rawkeys (`held = true`: the keys-down function is a hook) |
   | 11 alternative video | `[alt_video]` | alt_video |
-  | 12 picture window | `[fbwin]` | fbwin |
+  | 12 picture window | `[fbwin]`, `[fbwin60]` | fbwin, fbwin60 (the 60 Hz family's spec, T316) |
   | 13 mouse | `[mouse]` | mouse |
   | 14 rom set | `[romset]` | romset (`version`, `pick`: hooks) |
   | 15 window media | `[window_media]` | window_media |
@@ -342,7 +342,11 @@ The golden menu `tests/coreapp/golden/menu_vc20.txt` shows what the whitelist me
 **Picture.** `VideoDesc` says where the core's frame buffers are: the app writes `fb_base` and `fb_stride` into `reg_fb_base`/`reg_fb_stride`, reads
 `reg_latest`/`reg_seq`, and puts the layer at `x0,y0` with `scale`. `bpp` 0 or 2 is RGB565; 4 is the A1200's own 32-bit layer. A source pixel that is not
 square has `aspect_x`/`aspect_y` (width : height, 1..15 each; the VIC-20's 5 : 3, T272): the buffer holds the machine's pixels 1:1 and `video_layout_aspect` lays
-them out, at Scale Integer with a whole factor per axis (5 x 3 at 1080p). The HDMI mode, Scale and Smoothing are the person's choice (section 4), not the descriptor's. A core that draws its own picture (`video.w == 0`, the C64 family on the VIC scaler
+them out, at Scale Integer with a whole factor per axis (5 x 3 at 1080p). A machine whose frame changes with its System Mode gives the shape of
+the 60 Hz family too (T316): `w60` x `h60` is the top left part of the buffers the frame writer fills in that family (the rows stay `w` pixels apart) and
+`aspect_x60`/`aspect_y60` its pixel; `picture_set_system` (through `Video::set_machine_sys`) lays the picture out for the family and the layer shows all of
+it. The VIC-20: 224 x 283 at 5 : 3 in PAL, 200 x 244 at 3 : 2 in NTSC (1200 x 976 at 1080p). A picture window (`fbwin`) whose chipset blanks other lines in
+that family names its spec in `fbwin60`; `fbwin_spec` picks it at every poll. The HDMI mode, Scale and Smoothing are the person's choice (section 4), not the descriptor's. A core that draws its own picture (`video.w == 0`, the C64 family on the VIC scaler
 path; trx64u's `[video]` is all zero) leaves the whole record zero; `desc_check` refuses `h`, `fb_base`, `fb_stride` or `nbuf` set with `w == 0`, and a
 `fb_base` below the DDR2 window (0x01000000).
 

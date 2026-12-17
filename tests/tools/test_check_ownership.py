@@ -14,6 +14,7 @@ a tag newer than upstream's. Upstream then moves on (ci/b.sh, v0.1.1). Checks:
   O5  a remote whose URL names trx64-mc/core-example-foo is not upstream's (its main is the fork's own): upstream's main is fetched as in O3;
       a remote whose URL names trx64-mc/core-example.git is upstream's
   O6  ci/lint.sh's ownership_warn turns O1's list into one warning (a GitHub annotation) and the list in the run's summary: shown, never red
+  O7  upstream mode on a branch's first push (BASE_SHA all zeros) compares with upstream's main: a changed seed is red there, not first on main
 The git configuration of the machine is left out (GIT_CONFIG_GLOBAL=/dev/null, GIT_CONFIG_NOSYSTEM=1): a url.insteadOf or a default branch
 of the person running it changes nothing.
 """
@@ -130,6 +131,21 @@ def main():
         check(rc == 0 and ("fork base %s, the merge-base with mirror/main" % v011[:12]) in out,
               "O5 the remote of trx64-mc/core-example.git is upstream's")
         shutil.rmtree(fk)
+
+        zeros = dict(ENV, BASE_SHA="0" * 40)   # the first push of a branch: GitHub's `before` is all zeros
+        def own_up(*a):
+            r = subprocess.run([sys.executable, "-I", "tools/check_ownership.py", "--mode", "upstream"] + list(a), cwd=up, capture_output=True,
+                               text=True, env=zeros)
+            return r.returncode, r.stdout + r.stderr
+        rc, out = own_up()
+        check(rc == 0 and "0 paths changed" in out, "O7 upstream's main itself with no `before`: nothing changed, green (exit %d)" % rc)
+        git(up, "checkout", "-q", "-b", "feat")
+        put(up, "trx64.toml", '[fork]\nname = "core-example"\ncores = ["example"]\n# a changed seed\n')
+        put(up, "tools/c.py", "c = 1\n")
+        commit(up, "a branch that changes a seed")
+        rc, out = own_up()
+        check(rc == 1 and "RED upstream changed the fork path M trx64.toml" in out and "tools/c.py" not in out.split("RED", 1)[-1],
+              "O7 a branch's first push (no `before`) that changes a seed is red against upstream's main (exit %d)" % rc)
     print("test_check_ownership: %s" % ("FAILED (%d)" % fails if fails else "ok"))
     return 1 if fails else 0
 

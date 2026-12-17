@@ -19,7 +19,8 @@ fork mode (any other repository): lists every upstream path the fork changed sin
 The mode comes from --mode, else from the tree itself: a trx64.toml [fork] cores that names a core other than "example" is a clone that ran
 tools/new_core.py, a fork whatever its origin says (a local clone of upstream has upstream's URL as origin); else from GITHUB_REPOSITORY, else
 from the URL of the git remote origin. --base defaults to the push's
-`before` (env BASE_SHA) in upstream mode (no base = the root commit) and to the merge-base with upstream's main in fork mode (none: nothing is
+`before` (env BASE_SHA) in upstream mode (no `before`, as on a branch's first push: the merge-base with upstream's main; none either:
+the root commit) and to the merge-base with upstream's main in fork mode (none: nothing is
 compared, and the run says so).
 """
 import fnmatch
@@ -188,6 +189,10 @@ def main(argv):
     if base is None:
         if mode == "upstream":
             base = os.environ.get("BASE_SHA", "")
+            if not commit_ok(base):
+                # the first push of a branch has no `before` (all zeros): compare with upstream's main, so a branch that changes a seed is red on
+                # its own run and not first on main after the merge (T321, core-example main run 50054844160)
+                base, why = fork_base(head)
         else:
             base, why = fork_base(head)
     if not commit_ok(base):

@@ -7,8 +7,9 @@
 # Steps: the SDK of sdk.pin (tools/sdk_pin.py --fetch when it is not unpacked); the menu record (cores/<id>/app/desc.toml against the [sizes] of
 # app/sdk.toml, the SDK's descrec.py); the app (the SDK's app_build.py: base archives, the sources the base compiles for the core, the TOML A's
 # driver table, the core's library from app/lib); then the SDK's cor_pack.py pack-large (bitstream, app, record 6, the libraries' menus,
-# icon) and cor_pack.py check. Output in build/<id>/: app/ (app.bin, app.elf, app.map), <id>.elf (for the emulator), and the .cor (default
-# build/<id>/<id>.cor). --app-only stops after the link (no bitstream needed).
+# icon) and cor_pack.py check. Output in build/<id>/: app/ (app.bin, app.elf, app.map), <id>.elf (for the emulator), the .cor (default
+# build/<id>/<id>.cor) and sdk.stamp (the SDK the app was compiled against: another SDK builds the app from scratch). --app-only stops after
+# the link (no bitstream needed).
 # Needs riscv32-unknown-elf-g++ on the PATH (the build image ghcr.io/jondalar/trx64u-build, ci/images.env); without it the script runs itself
 # in that image with docker.
 set -euo pipefail
@@ -48,6 +49,17 @@ PY
 S="$(python3 -I "$ROOT/tools/sdk_pin.py" --path 2>/dev/null || true)"
 if [ -z "$S" ] || [ ! -f "$S/VERSION" ]; then python3 -I "$ROOT/tools/sdk_pin.py" --fetch; S="$(python3 -I "$ROOT/tools/sdk_pin.py" --path)"; fi
 B="$ROOT/build/$id"
+# The app's objects are reused only with the SDK they were compiled against (T321 S4, core-example #7): the unpacked SDK keeps its release
+# timestamps, so after tools/sdk_pin.py --fetch moved the pin make finds every object newer than the new headers. The SDK's identity is VERSION's
+# commit and base_archive_sha256; when it differs from the stamp of the last build (or there is no stamp), the app's outputs go and the link
+# starts from scratch. build/<id>/out (the bitstream) and the stage are not the app's and stay.
+sdkid="$(sed -n -E '/^(commit|base_archive_sha256) /p' "$S/VERSION")"
+[ "$(printf '%s\n' "$sdkid" | wc -l | tr -d ' ')" = 2 ] || { echo "pack_core: $S/VERSION lacks its commit or base_archive_sha256 line" >&2; exit 1; }
+if [ "$(cat "$B/sdk.stamp" 2>/dev/null || true)" != "$sdkid" ]; then
+  [ ! -e "$B/app" ] || echo "pack_core: the SDK is not the one build/$id/app was compiled against: the app is built from scratch"
+  rm -rf "$B/app" "$B/desc.bin" "$B/$id.elf"
+  mkdir -p "$B"; printf '%s\n' "$sdkid" > "$B/sdk.stamp"
+fi
 mkdir -p "$B/app"
 maps=(--maps "$S/maps"); [ -z "$(ls "$A"/*.map.toml 2>/dev/null)" ] || maps+=(--maps "$A")
 python3 -I "$S/tools/descrec.py" compile "$A/desc.toml" "$B/desc.bin" "${maps[@]}" --sizes "$A/sdk.toml" > /dev/null

@@ -8,8 +8,9 @@
 
 Every key has a default here, so upstream never has to change trx64.toml (a fork path) to add a key: a fork that has
 not written a key gets the default. TRX64_TOML names another file (tests).
-Also imported by the other tools: load(), core(<id>), toml_load(<path>).
+Also imported by the other tools: load(), core(<id>), toml_load(<path>), template_hash(<id>), template_unchanged(<id>).
 """
+import hashlib
 import json
 import os
 import re
@@ -192,6 +193,30 @@ def core(cid):
     if c["id"] != cid:
         raise SystemExit("%s: id %r is not the folder's name %r" % (os.path.relpath(p, ROOT), c["id"], cid))
     return c
+
+
+def template_hash(cid):
+    """SHA-256 over the files of cores/<id>/ but core.toml: each path and its bytes, sorted, hidden names and __pycache__ left out. tools/new_core.py
+    writes it as core.toml `template` when it makes the core from the example (T321 S8, audit A30)."""
+    d = os.path.join(ROOT, "cores", cid)
+    rels = []
+    for dp, dns, fns in os.walk(d):
+        dns[:] = [n for n in dns if not n.startswith(".") and n != "__pycache__"]
+        rels += [os.path.relpath(os.path.join(dp, f), d) for f in fns if not f.startswith(".") and not f.endswith(".pyc")]
+    h = hashlib.sha256()
+    for rel in sorted(r.replace(os.sep, "/") for r in rels):
+        if rel == "core.toml":
+            continue
+        data = open(os.path.join(d, rel), "rb").read()
+        h.update(b"%d:%s\0%d\0" % (len(rel.encode()), rel.encode(), len(data)) + data)
+    return h.hexdigest()
+
+
+def template_unchanged(cid):
+    """True while cores/<id>/ is still the example's content under a new name: core.toml `template` (written by tools/new_core.py) equals
+    template_hash(<id>). Lint warns then, and the pipeline's releases of the core say so (ci/release.py)."""
+    t = core(cid).get("template")
+    return isinstance(t, str) and t == template_hash(cid)
 
 
 def main(argv):

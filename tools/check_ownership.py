@@ -8,14 +8,19 @@
 upstream mode (this repository is ci/upstream.toml's `repository`): red when a commit of base..head changes, deletes or renames a fork path.
   Creating one is allowed (a seed or a new file of the example). Upstream must never change a fork path: a fork that changed it would
   conflict at the next merge.
-fork mode (any other repository): lists every upstream path the fork changed against the newest upstream release tag it merged (or
+fork mode (any other repository): lists every upstream path the fork changed since the merge-base of HEAD with upstream's main (or
   --base), with the overrides cores/<id>/override/<path> and the block file each one shadows, and the block files of which a newer
   upstream copy (FROM) moved under an override. Green unless --strict, which makes an upstream path changed by the fork red.
+  Upstream's main is the remote `upstream` (docs/upstream/updates.md), else a remote whose URL names ci/upstream.toml's repository, else
+  upstream's main fetched from [upstream] url (default https://github.com/<repository>.git) into FETCH_HEAD (a CI checkout has no such remote).
+  Not a tag: a fork's own release tags v<x.y.z> share upstream's namespace, and a fork that takes the SDK by merging main has no new tag
+  (T321 P5, S7).
 
 The mode comes from --mode, else from the tree itself: a trx64.toml [fork] cores that names a core other than "example" is a clone that ran
 tools/new_core.py, a fork whatever its origin says (a local clone of upstream has upstream's URL as origin); else from GITHUB_REPOSITORY, else
 from the URL of the git remote origin. --base defaults to the push's
-`before` (env BASE_SHA) in upstream mode and to the newest merged tag v* in fork mode; no base = the root commit.
+`before` (env BASE_SHA) in upstream mode (no base = the root commit) and to the merge-base with upstream's main in fork mode (none: nothing is
+compared, and the run says so).
 """
 import fnmatch
 import os
@@ -39,6 +44,11 @@ def git(*a, check=True):
 def table():
     t = trx64cfg.toml_load(os.path.join(ROOT, "ci", "upstream.toml"))
     return t["upstream"]["repository"], t["owners"]["upstream"], t["owners"]["fork"], t["owners"]["seeds"]
+
+
+def upstream_url():
+    t = trx64cfg.toml_load(os.path.join(ROOT, "ci", "upstream.toml"))["upstream"]
+    return t.get("url") or "https://github.com/%s.git" % t["repository"]
 
 
 def owner(path, up, fk):
@@ -87,9 +97,43 @@ def changes(base, head):
     return res
 
 
-def merged_tag():
-    out = git("tag", "--merged", "HEAD", "--sort=-v:refname", "--list", "v*", check=False).split()
-    return out[0] if out else ""
+def url_repo(url):
+    """owner/name (lower case) of a remote URL: https://host/owner/name.git, git@host:owner/name.git, ssh://..., or a path; "" when it has no two parts."""
+    u = url.strip().rstrip("/")
+    if u.endswith(".git"):
+        u = u[:-4]
+    parts = [p for p in re.split(r"[/:]", u) if p]
+    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else ""
+
+
+def upstream_main():
+    """(commit, where) of upstream's main as this checkout sees it, ("", why not) when there is none. A remote is upstream's when it is called
+    upstream or its URL names exactly upstream's owner/name (not a repository whose name only starts with it, such as core-example-foo)."""
+    repo = table()[0].lower()
+    remotes = [r for r in git("remote", check=False).split() if r]
+    named = [r for r in remotes if r == "upstream"]
+    for r in remotes:
+        if r not in named and url_repo(git("remote", "get-url", r, check=False)) == repo:
+            named.append(r)
+    for r in named:
+        c = git("rev-parse", "--verify", "--quiet", "refs/remotes/%s/main^{commit}" % r, check=False).strip()
+        if c:
+            return c, "%s/main" % r
+    url = upstream_url()
+    if subprocess.run(["git", "-C", ROOT, "fetch", "--quiet", "--no-tags", url, "refs/heads/main"], capture_output=True).returncode == 0:
+        c = git("rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}", check=False).strip()
+        if c:
+            return c, "main of %s" % url
+    return "", "no remote upstream with a main, and %s could not be fetched" % url
+
+
+def fork_base(head):
+    """(the merge-base of head with upstream's main, what it was taken from); ("", why) when there is none."""
+    up, where = upstream_main()
+    if not up:
+        return "", where
+    mb = git("merge-base", head, up, check=False).strip()
+    return (mb, "the merge-base with " + where) if mb else ("", where + " shares no commit with " + head)
 
 
 def overrides():
@@ -140,15 +184,21 @@ def main(argv):
     if mode not in ("upstream", "fork"):
         raise SystemExit("--mode is upstream or fork")
     head = head or "HEAD"
+    why = "--base"
     if base is None:
-        base = os.environ.get("BASE_SHA", "") if mode == "upstream" else merged_tag()
+        if mode == "upstream":
+            base = os.environ.get("BASE_SHA", "")
+        else:
+            base, why = fork_base(head)
     if not commit_ok(base):
         base = ""
     nobase = mode == "fork" and not base
     rows = [] if nobase else changes(base, head)
     if nobase:
-        print("ownership: no upstream release tag (v*) is merged into %s, so there is no base to compare against and the changed upstream "
-              "paths are not listed (pass --base <rev> to compare with a revision)" % head)
+        print("ownership: no base to compare %s against (%s), so the changed upstream paths are not listed (pass --base <rev> to compare "
+              "with a revision)" % (head, why))
+    elif mode == "fork":
+        print("ownership: fork base %s, %s" % (base[:12], why))
     if not nobase:
         print("ownership: %s mode (this repository %s, upstream %s), %s..%s, %d paths changed"
               % (mode, this_repo() or "?", repo, (base or "root")[:12], head, len(rows)))

@@ -34,6 +34,23 @@ import trx64cfg  # noqa: E402
 
 ENTRY_RE = re.compile(r"^([a-z][a-z0-9_]{1,23})-([0-9a-f]{16})$")
 REPORTS = ["timing.rpt", "utilization.rpt", "route_status.rpt", "wns.txt"]
+# Vivado's header lines that name the machine and the folder it ran in (the log's "# Running On", "# Current directory", a report's "| Host"):
+# an entry is published, so stage keeps their label and leaves the value out (T321 review; the builder filters a failed build's logs the same way)
+HEADER = re.compile(rb"^(\s*#\s*Running On|\s*#\s*Current directory|\s*\|\s*Host)\b")
+
+
+def redact(line):
+    m = HEADER.match(line)
+    if not m:
+        return line
+    body = line.rstrip(b"\r\n")
+    return m.group(1) + b": <redacted>" + line[len(body):]
+
+
+def copy_redacted(src, dst, gz=False):
+    with open(src, "rb") as i, (gzip.open(dst, "wb") if gz else open(dst, "wb")) as o:
+        for line in i:
+            o.write(redact(line))
 
 
 def own_repo():
@@ -112,11 +129,10 @@ def cmd_stage(cid, build, to, entry=None):
     shutil.copy(bit, d)
     for f in REPORTS:
         if os.path.exists(os.path.join(build, f)):
-            shutil.copy(os.path.join(build, f), d)
+            copy_redacted(os.path.join(build, f), os.path.join(d, f))
     log = os.path.join(build, "vivado.log")
     if os.path.exists(log):
-        with open(log, "rb") as i, gzip.open(os.path.join(d, "vivado.log.gz"), "wb") as o:
-            shutil.copyfileobj(i, o)
+        copy_redacted(log, os.path.join(d, "vivado.log.gz"), gz=True)
     sha = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     open(os.path.join(d, "key"), "w").write("entry %s\ncommit %s\n" % (entry, sha))
     print("bits: staged %s in %s" % (entry, d))

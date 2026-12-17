@@ -21,6 +21,7 @@ starts it; the way back to the menu is a reconfiguration from flash (below). The
 | the register window `cw_*` (0x101A0000), the DDR2 ports `c_*` and `e_*`, the halt rule (below) | `rtl/example_pixw.v`: the frame writer |
 | the `[video]` rules of the frame buffer (below) | `rtl/example_dots.v`, `rtl/example_video.v`: the raster and the picture |
 | | `rtl/example_clk_load.v`: a flop on each unused clock port (a carry-over from MultiCore's DFX builds; harmless in a flat build) |
+| | `rtl/example_jrd.v`: the register window read over JTAG (`trx_j_rdata`, MultiCore's `trxdbg.sh trx`) |
 | | `sim/l2/`, `app/`, `logo/` |
 
 The picture path and the registers belong to your core; the example shows one way. Every file of `cores/example/` starts with the line that says it is the example's own; the RTL files, `layer2_example.v`, `app/desc.toml` and
@@ -33,6 +34,37 @@ only. (Until v0.1.2 the example's modules were `blocks/ddt/`: [updates.md](updat
 OR `app_pause` into the machine's halt: the machine is held from power-on (black, silent) and every bench of the machine alone is green.
 The example's line is `halt = c64_halt_req | mc_halt_s[1] | machine_ctl[1] | ctrl[1]` (`layer2_example.v`). The layer2 bench
 (`cores/<id>/sim/l2/l2.sh`) runs `layer2_<id>.v` with the host's values for these lines and fails when `| app_pause` is added to that line.
+
+## A clock of the core's own
+
+A core that makes its own clock (an MMCM or a `PLLE2_BASE` fed from one of the host's clocks) gives it a reset and a lock, and never waits on it
+for ever (MultiCore #392: a `PLLE2_BASE` behind the host's `cpu_clk` with `RST` tied to 0, and an ack from its domain awaited without a time
+limit, would stop the app at its first access if that PLL ever failed to lock):
+
+- **Hold the PLL in reset while its input clock is not stable.** Feed it from `cpu_clk` where you can: `cpu_clk` (100 MHz, the host's
+  `mmcm_ddr`) never changes, and its `RST` is `cpu_rst` (`rst_sync` releases it after that MMCM locked, `blocks/host/top.v:413`).
+  `sys_clk` does change: a System Mode switch (`C64_VIDEOFORMAT`, `blocks/host/mode_ctl.v`) stops it at its `BUFGCE`, reprograms
+  `mmcm_sys` and starts it again at another frequency, and `sys_rst` stays low through the switch on purpose (top.v:224-226, `mc_reconf`).
+  A PLL fed from `sys_clk` therefore takes `RST = sys_rst | mc_halt_s[1]`: the port `mc_halt_s` is the switch's halt in `sys_clk`
+  (top.v:1295-1298), high from before `sys_clk` stops until it runs at the new frequency with `mmcm_sys` and `mmcm_ref` locked again
+  (mode_ctl.v, states S_HALT to S_I2C), so the PLL locks again to the new clock. Its VCO range must hold for the `sys_clk` of every System
+  Mode (31.53 to 32.77 MHz). Never `RST` tied to 0: a PLL whose input clock is not stable when it starts, or changes under it, may lock
+  wrong or not at all.
+- **Run the domain from `LOCKED`.** Hold the logic of the new clock in reset until `LOCKED`, brought into that clock with two flops.
+- **Wait with a time limit.** A request into that domain (a toggle and its ack across the clocks) gives up after a bound in the clock that waits,
+  for example a counter of some thousand `cpu_clk`, and reports it (a status bit the app reads); the register window must answer every access
+  (`cw_ack`) whatever the other domain does.
+
+The example makes no clock of its own; the layer2 bench's `unisim.v` models `MMCME2_ADV` and `PLLE2_BASE` with `RST` and `LOCKED` (no lock
+before 200 input clocks after `RST`; `tests/sim/pll_model.sh`), so a core's bench sees its reset and its lock.
+
+## 60 Hz
+
+The host's outputs start at the System Mode the app sets, PAL 50 Hz unless it sets another. A 60 Hz machine does two things (the example's
+setting "Video system" shows both: [example-core.md](example-core.md)): the app calls `board->video_set_system(sys)` (1 NTSC, 2 PAL-60) and
+nothing else of the host (no `io->video_format`, which moves `sys_clk`, the HDMI synthesizer's reference), and the gateware's raster on
+`pix_y` gets fewer than 288 lines (263 lines of 501 dots of 4 `sys_clk`), following a register bit of the core's own that the app sets. The
+library's `start` hook is the place for both calls when the machine has one system and no setting for it.
 
 ## The frame buffer the host reads
 
@@ -77,10 +109,10 @@ choice of mode and scaling is the base's.
 cores/<id>/
   core.toml           id, name, short, version, experimental, blocks, features, defs, rtl, icon   (layout.md)
   layer2_<id>.v       the module with exactly the 247 ports of the contract (blocks/contract/layer2_ports.txt)
-  rtl/                your machine: your copies of the example's register block, frame writer, raster, picture and clock load (<id>_*.v)
+  rtl/                your machine: your copies of the example's register block, frame writer, raster, picture, clock load and JTAG read (<id>_*.v)
   sim/l2/             the layer2 bench: layer2_<id>.v against the host's side of its ports (l2.sh, tb_l2.cpp)
   override/<block>/   a changed copy of one block file (layout.md, Overrides)
-  app/                sdk.toml (TOML B), gateware.toml (TOML A), desc.toml (the menu record), lib/ (your code), ue2emu.toml
+  app/                sdk.toml (TOML B), gateware.toml (TOML A), desc.toml (the menu record), lib/ (your code), tests/ (its host test), ue2emu.toml
   logo/               icon.rgb565
 ```
 
@@ -117,7 +149,8 @@ ICAP registers alone. The core must survive an IPROG at any moment. MultiCore's 
 1. `python3 tools/new_core.py <id> --name "..."` ([fork.md](fork.md)); a second core: run it again.
 2. Machine in `rtl/` and `layer2_<id>.v`; `layer2_ports.py check <id>` green; the layer2 bench `cores/<id>/sim/l2/l2.sh` green with its
    three controls failing (it needs `verilator`; adapt its checks when your picture is not the example's colour bars).
-3. `core.toml`: only the blocks you read; `app/`: your registers (`gateware.toml`), menu (`desc.toml`), code (`lib/`); `logo/`: your icon.
+3. `core.toml`: only the blocks you read; `app/`: your registers (`gateware.toml`), menu (`desc.toml`), code (`lib/`) and its host test
+   (`tests/`); `logo/`: your icon (lint warns while it is the example's, and while the core is the example unchanged: core.toml `template`).
 4. `ci/lint.sh core:<id>` and `ci/lint.sh tree` green (they run on a Mac too: [build-local.md](build-local.md)).
 5. The bitstream: `tools/build_local.sh <id> --publish`, or a Vivado of the pipeline ([pipeline.md](pipeline.md)).
 6. `PROVENANCE.md` and the core's `NOTICE`: one row for every vendored part, in the same commit that adds it. No ROM, Kickstart or

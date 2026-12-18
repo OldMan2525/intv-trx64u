@@ -3,7 +3,7 @@
 id           = "intv"
 name         = "Mattel Intellivision"                 # the .cor manifest's name; app/desc.toml [core] name is the same text
 short        = "INTV"
-version      = "0.3.0"
+version      = "0.3.1"
 experimental = true                      # community port of Miasmark/openFPGA-Intellivision (MIT), not yet board-tested
 # the blocks the gateware reads (each blocks/<name>/, staged by tools/build_core.sh): a change in another block does not move this core's key.
 # Only host and shared files are blocks; the example's own RTL is the core's (rtl below, cores/intv/rtl/).

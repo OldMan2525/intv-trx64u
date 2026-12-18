@@ -33,8 +33,9 @@ The `.cor`'s own version: `x.y.z` on a tag, `x.y.z-dev+<sha8>` otherwise (`ci/li
 ## Bitstream entries
 
 Each bitstream the pipeline or `tools/build_local.sh --publish` built is a pre-release `<prefix>bit-<id>-<key>`: `<id>.bit`, `wns.txt`,
-`timing.rpt`, `utilization.rpt`, `route_status.rpt`, `vivado.log.gz`, `key` (entry and commit), `SHA256SUMS`. The pipeline fetches them
-by key. They are never deleted by the cleanup.
+`timing.rpt`, `utilization.rpt`, `route_status.rpt`, `vivado.log.gz`, `key` (entry and commit), `SHA256SUMS`. In the log and the reports,
+Vivado's header lines that name the machine and the folder (`# Running On`, `# Current directory`, `| Host`) keep only their label
+(`ci/bits.py stage`). The pipeline fetches them by key. They are never deleted by the cleanup.
 
 ## The cleanup
 
@@ -43,7 +44,9 @@ pre-releases `<prefix><id>-<sha8>` and deletes the older ones with their tags. I
 
 ## A release
 
-A `v<x.y.z>` tag gives the pre-release `<prefix><id>-v<x.y.z>`. Turn it into a full release on GitHub by hand when you want one.
+A `v<x.y.z>` tag gives the full release `<prefix><id>-v<x.y.z>` of every core, published by the pipeline (`ci/release.py prerelease`: a tag's
+release is not a pre-release, as the table above says); nothing is turned into a release by hand. With `[registry] publish` on, the same run
+then calls the registry's publish workflow for it ([registry.md](registry.md)).
 
 ## Another releases repository
 

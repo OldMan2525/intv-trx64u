@@ -9,8 +9,8 @@ in a workflow.
 | Event | What runs |
 |---|---|
 | push to any branch | the matrix |
-| push to a branch of `[releases] publish_refs` (default `main`) | the matrix, then the pre-release of each core |
-| push of a tag `v<x.y.z>` | the matrix, the pre-release `<core>-v<x.y.z>`, the call of the registry's publish workflow when it is on |
+| push to a branch of `[releases] publish_refs` (default `main`) | the matrix, then the pre-release of each core and the registry's `.cor` check of the build (dry run) |
+| push of a tag `v<x.y.z>` | the matrix, the full release `<core>-v<x.y.z>` (not a pre-release: `ci/release.py`), the call of the registry's publish workflow when it is on |
 | pull request from a foreign fork | the matrix on GitHub's runners, Vivado host `none`, no secrets |
 | pull request from a branch of this repository | nothing (the push's run covers it) |
 | a push of only `*.md`, `docs/`, `.claude/` | nothing |
@@ -24,16 +24,17 @@ One run per ref at a time; a newer push waits for the older run.
 | dispatch | GitHub, build image | the plan: lint groups, cores, the key of each core, which keys no release holds, the Vivado host; with host `builder` the artifact `work-order` |
 | approve | GitHub, environment `vivado` | waits for a reviewer when Vivado must run and the actor is not in `[vivado] approvers` |
 | lint | GitHub, build image | `ci/lint.sh tree`, `ci/lint.sh core:<id>` |
-| vivado_local | your runner (label `[vivado] runner_label`) | Vivado for each missing key, one at a time |
-| hz_start, hz_vivado | GitHub; your rented server | a server from your snapshot, then Vivado for the missing keys |
+| vivado_local | your runner (label `[vivado] runner_label`) | Vivado for each missing key, one at a time; the artifact `logs-vivado-<id>` |
+| hz_start, hz_vivado | GitHub; your rented server | a server from your snapshot, then Vivado for the missing keys; the artifact `logs-vivado-ephemeral` |
 | bitstreams | GitHub, environment `bitstreams` | host `builder`: waits until the maintainer's builder has published the missing entries (no code runs) |
 | bits_publish | GitHub, build image | the new entries as releases `<prefix>bit-<id>-<key>` |
 | core | GitHub, build image | per core: the app links first (needs no bitstream), then the entry by key (red with its message when no release holds it), the `.cor`, the artifact `deliver-<id>` |
 | emu | GitHub, emulator image | per core: the `.cor`'s app in ue2emu (identified, started, menu opened and closed) |
 | summary | GitHub | the table of results |
 
-`pipeline.yml` adds the keeper of the rented server, the pre-release ([releases.md](releases.md)), the registry call
-([registry.md](registry.md); the registration is its own workflow, `registry-register.yml`) and the result.
+`pipeline.yml` adds the keeper of the rented server, the pre-release ([releases.md](releases.md)), the registry's `.cor` check of a
+branch build and the registry call of a tag ([registry.md](registry.md); the registration is its own workflow, `registry-register.yml`)
+and the result.
 
 ## Bitstream keys
 
@@ -64,6 +65,10 @@ Rules for both machines of yours (and for the builder):
   (host `builder`: a push only; a dispatch always needs the approval).
 - The runner has one label and no default label. Its job-started hook refuses every job but a push or dispatch run of `pipeline.yml`.
 - `ci/check_workflows.py` (lint) is red for any other `runs-on` and for such a job without the guard.
+- Every Vivado job of your machines uploads its logs and reports, also when the build failed, was cancelled or ran into the job's
+  timeout (`if: always()`): `logs-vivado-<id>` (host `local`) or `logs-vivado-ephemeral`, kept 7 days, with `vivado.log`,
+  `utilization*.rpt`, `timing.rpt`, `route_status.rpt` and `wns.txt` of `build/<id>/out/` and the log and reports Vivado left in
+  `build/<id>/stage/host/build_<id>/` (a build stopped by the container's `timeout` has them only there).
 
 ## Vivado host `builder`
 
@@ -92,6 +97,12 @@ What a run does:
    and `SHA256SUMS`; `ci/bits.py fetch` reads it like one of its own.
 4. The builder posts the statuses `builder/bits-<id>` and `builder/order` on the commit, and its App lets the job `bitstreams` through,
    or rejects it with the reason (a failed build, a bad work order, key drift). The core lanes run after it.
+5. When a build fails, is cancelled or times out, the builder publishes what it left as the pre-release `bitlog-<entry>-<n>` in this
+   repository's Releases: `build.log.gz` (the build job's output), `vivado.log.gz` (the Vivado log) and the reports Vivado wrote
+   (`utilization*.rpt`, `timing.rpt`, `route_status.rpt`), with the builder's own hosts, addresses, paths and variables taken out. The
+   status `builder/bits-<id>` links it under Details and the rejection of `bitstreams` starts with its URL; the next failed build of the
+   same entry replaces it, and it is deleted once the entry is published, or at the builder's first poll 14 days after the build started
+   (T321 S9; a `bitlog-*` release is never a bitstream: `ci/bits.py fetch` reads `bit-<entry>` only).
 
 A pull request never reaches the builder (host `none`). A change to the key code reaches the builder from `main` only: until it is there,
 a commit that changes it gets key drift.

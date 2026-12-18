@@ -118,7 +118,14 @@ check(refused(rr.add_maintainer, HEAD, "bob", ["mycore"], KEY + "\nkey = 1"), "R
 cfg = trx64cfg.load(strict=True)[0]
 check(cfg["registry"]["repository"] == "trx64-mc/registry", "R10 the registry repository is trx64-mc/registry (this trx64.toml: %r)"
       % trx64cfg.toml_load(trx64cfg.path()).get("registry", {}).get("repository"))
-check(rr.core_ids(cfg) == ["example"], "R4 the example's id read from cores/example/core.toml")
+# the ids of this repository's [fork] cores, each from its own core.toml (a fork's list is its own: T321 S5, core-example #10); the example's folder
+# is upstream's and stays in every fork, so its id is read the same way
+want = []
+for c in cfg["fork"]["cores"]:
+    if trx64cfg.core(c)["id"] not in want:
+        want.append(trx64cfg.core(c)["id"])
+check(rr.core_ids(cfg) == want, "R4 the ids of [fork] cores read from cores/<id>/core.toml: %r" % want)
+check(rr.core_ids({"fork": {"cores": ["example"]}}) == ["example"], "R4 the example's id read from cores/example/core.toml")
 # R5
 f = Fake(HEAD)
 url, what = rr.run(f, "trx64-mc/registry", ["mycore"], KEY, "Bob/my-core")

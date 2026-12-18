@@ -10,6 +10,8 @@
 #   S5  l2.sh runs the model with stage/host as its working directory
 #   S6  tb_l2.cpp says its picture checks are the example's
 #   S8  pack_core.sh: a relative --bit is passed to the container as an absolute path; --app-only without --bit reaches the container too
+#   T321 S4  pack_core.sh: the app's objects are reused with the same SDK and built from scratch when VERSION's commit or base archive moved
+#   T321 S9  ci/bits.py stage: the published log and reports keep Vivado's "# Running On", "# Current directory" and "| Host" labels, not their values
 set -uo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
@@ -65,4 +67,48 @@ check $? "S8 pack_core.sh: a relative --bit reaches the container as an absolute
 (cd "$w" && PATH="$s8" FAKE_LOG="$t/s8b.args" tools/pack_core.sh example --app-only > "$t/s8b.out" 2>&1); rc=$?
 [ "$rc" = 0 ] && grep -q -- "pack_core.sh example --app-only" "$t/s8b.args"
 check $? "S8 pack_core.sh: --app-only without --bit reaches the container (exit $rc)"
+# T321 S4: a fake SDK (VERSION, descrec.py, app_build.py) and a compiler on the PATH, so the script runs here. The fake app_build.py says whether
+# the object of the last link is still in --out ("reused") or not ("fresh"), then links.
+sdk="$t/sdk"; mkdir -p "$sdk/tools" "$sdk/maps" "$w/.sdk"
+printf 'sdk 9.9.9\nbase_api 4.2\nabi_major 4\ncommit aaaaaaaa\nbase_archive_sha256 %064d\n' 1 > "$sdk/VERSION"
+cat > "$sdk/tools/descrec.py" <<'FAKE'
+import sys
+open(sys.argv[3], "wb").write(b"record")
+FAKE
+cat > "$sdk/tools/app_build.py" <<'FAKE'
+import os, sys
+out = sys.argv[sys.argv.index("--out") + 1]
+os.makedirs(out, exist_ok=True)
+seen = os.path.exists(os.path.join(out, "obj.o"))
+open(os.environ["FAKE_LOG"], "a").write("reused\n" if seen else "fresh\n")
+for f in ("obj.o", "app.bin", "app.elf"):
+    open(os.path.join(out, f), "w").write("x")
+FAKE
+printf '#!/bin/sh\nexit 0\n' > "$t/bin/riscv32-unknown-elf-g++"; chmod +x "$t/bin/riscv32-unknown-elf-g++"
+rel="$(sed -n 's/^sdk_release=//p' "$w/sdk.pin")"
+printf '{"sdk_release": "%s"}\n' "$rel" > "$w/.sdk/BUILT.json"; echo "$sdk" > "$w/.sdk/CURRENT"
+s4() { (cd "$w" && PATH="$t/bin:$PATH" FAKE_LOG="$t/s4.log" tools/pack_core.sh example --app-only > "$t/s4.out" 2>&1); }
+: > "$t/s4.log"
+s4 && s4; rc=$?
+[ "$rc" = 0 ] && [ "$(tr '\n' ' ' < "$t/s4.log")" = "fresh reused " ]
+check $? "T321 S4 pack_core.sh: the same SDK reuses the app's objects (exit $rc, $(tr '\n' ' ' < "$t/s4.log"))"
+sed -i.bak 's/^commit aaaaaaaa$/commit bbbbbbbb/' "$sdk/VERSION"
+: > "$t/s4.log"; s4; rc=$?
+[ "$rc" = 0 ] && [ "$(cat "$t/s4.log")" = fresh ] && grep -q "built from scratch" "$t/s4.out"
+check $? "T321 S4 pack_core.sh: another VERSION commit builds the app from scratch (exit $rc, $(cat "$t/s4.log"))"
+sed -i.bak "s/^base_archive_sha256 .*/base_archive_sha256 $(printf '%064d' 2)/" "$sdk/VERSION"
+: > "$t/s4.log"; s4 && s4; rc=$?
+[ "$rc" = 0 ] && [ "$(tr '\n' ' ' < "$t/s4.log")" = "fresh reused " ]
+check $? "T321 S4 pack_core.sh: another base archive builds from scratch once, then reuses (exit $rc, $(tr '\n' ' ' < "$t/s4.log"))"
+# T321 S9 (review): what a green build publishes names neither the machine nor the folder Vivado ran in
+b9="$t/s9/out"; mkdir -p "$b9"
+printf 'bit' > "$b9/example.bit"
+printf '#-----\n# Running On        : buildhost-7\n# Current directory: /cache/gameboy/work/src/build\nPhase 1 Build\n' > "$b9/vivado.log"
+printf '| Tool Version : Vivado v.2024.1\n| Host         : 3f2a running 64-bit Ubuntu\n| Block RAM Tile | 10 |\n' > "$b9/utilization.rpt"
+(cd "$w" && python3 -I ci/bits.py stage example --build "$b9" --to "$t/s9/to" --entry example-0123456789abcdef > "$t/s9.out" 2>&1); rc=$?
+e9="$t/s9/to/example-0123456789abcdef"
+[ "$rc" = 0 ] && ! gzip -dc "$e9/vivado.log.gz" | grep -q -e buildhost -e /cache/gameboy && gzip -dc "$e9/vivado.log.gz" | grep -qx '# Running On: <redacted>' \
+  && grep -qx '| Host: <redacted>' "$e9/utilization.rpt" && ! grep -q 3f2a "$e9/utilization.rpt" && grep -q 'Block RAM Tile' "$e9/utilization.rpt" \
+  && gzip -dc "$e9/vivado.log.gz" | grep -qx 'Phase 1 Build'
+check $? "T321 S9 bits.py stage: the log and the report keep the header labels, not the machine and the folder (exit $rc)"
 [ "$fails" = 0 ] && echo "test_build_scripts: PASS" || { echo "test_build_scripts: $fails FAIL"; exit 1; }

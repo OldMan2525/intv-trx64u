@@ -115,16 +115,7 @@ values = ["Default", "Custom"]
 apply = "pad.set_map"
 
 # ---- tasks
-[[task]]
-label = "Reset"
-op = "machine.cold_reset"
-closes_menu = true
-
-[[task]]
-label = "Reload ROMs, reset"
-op = "machine.reload_roms"
-closes_menu = true
-
+# Reset and Restart Core are the first two rows of F1 in every core: the base draws them (SDK 0.9.0, T366)
 [[task]]
 label = "Eject cartridge"
 op = "intv.cart_eject"

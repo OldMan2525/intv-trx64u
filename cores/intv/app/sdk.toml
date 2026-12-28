@@ -6,10 +6,11 @@ name = "intv"
 desc_record = true
 desc = "intv_desc"
 # TOML A: the core's own (gateware.toml) and the blocks of the SDK's gateware/host.toml that the base's drivers name on a large core of the host top:
-# the host's mode register (cart_regs), the ICAP loader (the way back to the host menu), the partition block and the host's master volume and tone.
+# the host's mode register (cart_regs), the ICAP loader (the way back to the host menu) and the host's
+# master volume and tone; the SDK's host.toml has no partition block since 0.6.8 (MultiCore T284).
 toml_a = "gateware.toml"
 base_toml_a = "host.toml"
-base_blocks = ["cart_regs", "icap_id", "icap_data", "icap_enable", "icap_count", "partition", "audio_master"]
+base_blocks = ["cart_regs", "icap_id", "icap_data", "icap_enable", "icap_count", "audio_master"]
 
 # The core's own code: its descriptor and hooks (init, release, the ROM and cartridge operations through the loader's byte register, the mount slot).
 # hk_defaults.h is a copy of MultiCore's (every core holds its own copy).

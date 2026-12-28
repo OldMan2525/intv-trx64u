@@ -21,8 +21,9 @@ host menu. `manifest.json` and `SHA256SUMS` beside it give its SHA-256.
 
 ## Based on
 
-A fork of [Jondalar/TRX64U-MC-CoreExample](https://github.com/Jondalar/TRX64U-MC-CoreExample). Its guides are in [docs/upstream/](docs/upstream/); this repository takes its
-updates by merging its release tags ([docs/upstream/updates.md](docs/upstream/updates.md)).
+A fork of [trx64-mc/core-example](https://github.com/trx64-mc/core-example). Its guides are in [docs/upstream/](docs/upstream/); the last merge from
+it is a4132f2 (SDK 0.9.0). From here on the files are this repository's own: how newer blocks and SDKs come in is in
+[docs/upstream/updates.md](docs/upstream/updates.md).
 
 ## Licence
 

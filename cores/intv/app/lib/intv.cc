@@ -322,9 +322,7 @@ static const FileType filetypes[5] = {
     { ".luigi", cart_actions, 1 },
 };
 
-static const Task tasks[5] = {
-    { "Reset", "machine.cold_reset", 0, 0, true },
-    { "Reload ROMs, reset", "machine.reload_roms", 0, 0, true },
+static const Task tasks[3] = {                       // Reset and Restart Core are rows of the base (SDK 0.9.0, T366)
     { "Eject cartridge", "intv.cart_eject", 0, 0, true },
     { "Map buttons, pad 1", "menu.pad_map_1", 0, 0, false, 0, 0, false, 0, "input" },
     { "Map buttons, pad 2", "menu.pad_map_2", 0, 0, false, 0, 0, false, 0, "input" },
@@ -360,7 +358,7 @@ const CoreDesc intv_desc = {
     1,
     roms, 4,
     settings, 8,
-    tasks, 5,
+    tasks, 3,
     filetypes, 5,
     media, 1,
     // 336 x 210 (the STIC's 168 x 210 border window, each pixel twice) shown 3 x 3 (1008 x 630), centred on 1920 x 1080

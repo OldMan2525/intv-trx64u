@@ -33,20 +33,23 @@ One run per ref at a time; a newer push waits for the older run.
 | summary | GitHub | the table of results |
 
 `pipeline.yml` adds the keeper of the rented server, the pre-release ([releases.md](releases.md)), the registry's `.cor` check of a
-branch build and the registry call of a tag ([registry.md](registry.md); the registration is its own workflow, `registry-register.yml`)
+branch build and the registry call of a tag ([registry.md](registry.md))
 and the result.
 
 ## Bitstream keys
 
 `ci/keys.py <id>` hashes the normalised content (`ci/code_hash.py`: comments and documentation drop out) of:
 
-- `blocks/<b>` for each block in `core.toml` `blocks`;
-- `cores/<id>/` without `app/`, `sim/`, `logo/` and `core.toml`, overrides included;
-- `tools/build_core.sh`, `tools/build_core.tcl`;
-- the part, `[vivado] image`, `core.toml`'s `blocks`, `features`, `defs`, `rtl`, `layer2_extra`, and the stage path of each block.
+- `cores/<id>/` without `app/`, `sim/`, `logo/`, `core.toml` and the install folder or script (`core.toml` `install_dir`, `install_stage`: record 8 of the `.cor`), `stage.toml` included;
+- every file `cores/<id>/stage.toml` names outside that folder (the host, common and vendor files the core builds from);
+- `tools/build_core.sh`, `tools/build_core.tcl`, `tools/stage_core.py`;
+- the part, `[vivado] image`, `core.toml`'s `features`, `defs`, `rtl`, `layer2_extra`, `vhdl2008`, `include_dirs`, `data_files`.
+
+Every file of the stage is in this repository; staging and Vivado need no network. Only the app tests (`tools/harness.py`) fetch the
+foundation commit of `sdk.pin`, once, into `build/foundation/`.
 
 The entry `<id>-<key>` is the release `<prefix>bit-<id>-<key>`. `ci/bits.py` looks for it in `[releases] repository` (empty: this
-repository), then in upstream. Vivado runs only for a key no release holds. A key no release holds with Vivado host `none` is red, and
+repository). Vivado runs only for a key no release holds. A key no release holds with Vivado host `none` is red, and
 the message says how to build and publish it.
 
 ## Vivado hosts (D8)
@@ -119,8 +122,7 @@ pinned by its commit.
 |---|---|---|
 | `BUILDS_TOKEN` | secret | `[releases] repository` names another repository |
 | `HCLOUD_TOKEN`, `EPH_APP_KEY`, `EPH_APP_ID` (variable) | secret, variable | Vivado host `ephemeral` |
-| `REGISTRY_TOKEN` (a classic `public_repo` token), `REGISTRY_SSH_KEY` | secret | the registry call and the registration; set by `tools/register.py` |
-| `REGISTRY_SSH_PUB` | variable | the registration workflow; set by `tools/register.py` |
+| `REGISTRY_TOKEN` (a classic token, scopes `public_repo` and `workflow`), `REGISTRY_SSH_KEY` | secret | the registry call; set by `trx64mc-cli setup-publish` |
 
 The job token (`contents: write`) makes the releases of this repository.
 

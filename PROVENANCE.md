@@ -4,8 +4,9 @@ Where the files of [OldMan2525/intellivision-trx64u-dev](https://github.com/OldM
 
 | Path | Source |
 |---|---|
-| `cores/intv/` | this repository, started from `cores/example/` of [Jondalar/TRX64U-MC-CoreExample](https://github.com/Jondalar/TRX64U-MC-CoreExample) by `tools/new_core.py` |
-| everything `ci/upstream.toml` gives to upstream | [Jondalar/TRX64U-MC-CoreExample](https://github.com/Jondalar/TRX64U-MC-CoreExample); each folder's `FROM` names its own source, commit and edits |
+| `cores/intv/` | this repository, started from `cores/example/` of [Jondalar/TRX64U-MC-CoreExample](https://github.com/Jondalar/TRX64U-MC-CoreExample) by its former `tools/new_core.py` |
+| `host/`, `cores/common/`, `vendor/`, `contract/`, `tools/vivado_lib.tcl` | copies of gateware blocks of [trx64-mc/sdk-foundation](https://github.com/trx64-mc/sdk-foundation) (kit-0.1.0), taken with core-example 4dd31ce; `trx64.sources.toml` and `cores/intv/trx64.sources.toml` name block, original path and SHA-256 of every file. Byte for byte the files of `blocks/` in v0.3.1 (MultiCore 5e6bd9df) but for `vendor/gideon/VENDOR.md` (a document) |
+| `ci/`, `tools/`, `tests/`, `docs/upstream/`, `runners/`, `vivado/`, `.claude/`, `cores/example/` | [trx64-mc/core-example](https://github.com/trx64-mc/core-example) 4dd31ce (tag `example-4dd31ce2`); a folder's `FROM` names its own source, commit and edits |
 | the SDK | not in git: `sdk.pin` names the release of TRX64U MultiCore and its SHA-256 |
 | the build, simulation and emulator images | not in git: `ci/images.env` names them by digest |
 

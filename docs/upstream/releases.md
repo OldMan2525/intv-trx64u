@@ -1,6 +1,6 @@
-# Releases of a fork (D9)
+# Releases of a core (D9)
 
-A fork publishes into its own GitHub releases. Nothing goes to a shared repository unless `[releases] repository` names one.
+A repository publishes into its own GitHub releases. Nothing goes to a shared repository unless `[releases] repository` names one.
 
 ## The pre-release of a core
 

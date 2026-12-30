@@ -4,6 +4,9 @@
 
     python3 tools/trx64cfg.py get <section.key>        print one value (a list: one item per line; a bool: true/false)
     python3 tools/trx64cfg.py json                     print the whole configuration, defaults filled in, as JSON
+    python3 tools/trx64cfg.py targets [<id>]           print the bitstreams of trx64.toml's cores (or of one core), one per line: <id>, <id>_100t
+    python3 tools/trx64cfg.py part-of FILE.bit         print t50 or t100, the part a bitstream is for (its IDCODE); empty when it writes neither
+    python3 tools/trx64cfg.py same-app A.cor B.cor     exit 1 when the 50T and the 100T .cor of a core differ in id, name, version or app, or are not for these parts
     python3 tools/trx64cfg.py check                    exit 1 when trx64.toml holds an unknown key or a value of the wrong type
 
 Every key has a default here, so upstream never has to change trx64.toml (a fork path) to add a key: a fork that has
@@ -52,6 +55,15 @@ DEFAULTS = {
         "state": "experimental",          # maintained | experimental | orphaned (T239.4 D14)
         "listed": "stable",               # hidden | test | stable: whether the board lists the core's entry (T239.4.6)
     },
+}
+
+
+# The FPGA parts of the board (MultiCore T53). core.toml `parts` names those a core is built for, ["t50"] when it has no such line. A bitstream is named by its
+# target: <id> for the XC7A50T, <id>_100t for the XC7A100T (the entry <target>-<key>, the folder build/<target>, the lane bits:<target>). In a release the .cor
+# files are <id>.cor and <id>_100T.cor; on the card a core is always <id>.cor.
+PARTS = {
+    "t50": {"part": "xc7a50tfgg484-1", "idcode": 0x0362C093, "type": 2, "suffix": "", "file": ""},
+    "t100": {"part": "xc7a100tfgg484-1", "idcode": 0x03631093, "type": 3, "suffix": "_100t", "file": "_100T"},
 }
 
 
@@ -179,6 +191,8 @@ def load(strict=False):
     for c in out["fork"]["cores"]:
         if not re.match(r"^[a-z][a-z0-9_]{1,23}$", c):
             errs.append("fork.cores: %r is no core id (a-z, 0-9, _, 2-24 characters, a letter first)" % c)
+        elif c.endswith(PARTS["t100"]["suffix"]):
+            errs.append("fork.cores: %r ends like the 100T bitstream of another core (%s)" % (c, PARTS["t100"]["suffix"]))
     if strict and errs:
         raise SystemExit("trx64.toml: " + "; ".join(errs))
     return out, errs
@@ -195,9 +209,58 @@ def core(cid):
             raise SystemExit("%s: no key %s" % (os.path.relpath(p, ROOT), k))
     if c["id"] != cid:
         raise SystemExit("%s: id %r is not the folder's name %r" % (os.path.relpath(p, ROOT), c["id"], cid))
+    parts(c, os.path.relpath(p, ROOT))
     _build_keys(c, cid, os.path.relpath(p, ROOT))
     _install_keys(c, cid, os.path.relpath(p, ROOT))
     return c
+
+
+def parts(c, where="core.toml"):
+    """The FPGA parts of a core.toml table: `parts`, or t50 alone."""
+    v = c.get("parts", ["t50"])
+    if v not in (["t50"], ["t50", "t100"]):
+        raise SystemExit('%s: parts %r is neither ["t50"] nor ["t50", "t100"]' % (where, v))
+    return v
+
+
+def targets(cid, c=None):
+    """The bitstreams of a core, the 50T first: ["<id>"] or ["<id>", "<id>_100t"]."""
+    return [cid + PARTS[p]["suffix"] for p in parts(core(cid) if c is None else c)]
+
+
+def split_target(t):
+    """(core id, part) of a target name."""
+    s = PARTS["t100"]["suffix"]
+    return (t[:-len(s)], "t100") if t.endswith(s) else (t, "t50")
+
+
+def part_of_bit(data):
+    """'t50' or 't100' by the IDCODE a bitstream writes in its first 64 KiB (a type 1 write of one word to register 12), None when it writes neither."""
+    at = data.find(b"\xaa\x99\x55\x66")
+    i = data.find(b"\x30\x01\x80\x01", at, at + 65536) if at >= 0 else -1
+    v = int.from_bytes(data[i + 4:i + 8], "big") if i >= 0 else 0
+    for k, p in PARTS.items():
+        if (v ^ p["idcode"]) & 0x0FFFFFFF == 0:
+            return k
+    return None
+
+
+def cor_manifest(path):
+    """The manifest of a .cor: record 1 (JSON) of its container."""
+    b = open(path, "rb").read()
+    if b[:8] != b"TRXCOR01" or int.from_bytes(b[12:16], "little") != 1:
+        raise SystemExit("%s: not a .cor" % path)
+    return json.loads(b[20:20 + int.from_bytes(b[16:20], "little")])
+
+
+def same_app(cor50, cor100):
+    """Why the two .cor files of one core differ in more than the part, [] when they do not."""
+    a, b = cor_manifest(cor50), cor_manifest(cor100)
+    why = ["%s: %r and %r" % (k, a.get(k), b.get(k)) for k in ("id", "name", "version", "app_sha256") if a.get(k) != b.get(k)]
+    for m, p in ((a, "t50"), (b, "t100")):
+        if m.get("fpga") != PARTS[p]["part"][:-len("fgg484-1")] or (int(m.get("idcode", "0"), 16) ^ PARTS[p]["idcode"]) & 0x0FFFFFFF:
+            why.append("%s: fpga %s, IDCODE %s is not the part %s" % (m.get("id"), m.get("fpga"), m.get("idcode"), p))
+    return why
 
 
 def _core_path(where, key, x, cid, base, kind, why):
@@ -221,11 +284,13 @@ def _core_path(where, key, x, cid, base, kind, why):
 
 
 def _build_keys(c, cid, where):
-    """The three optional build keys (MultiCore T329 D4): vhdl2008 (bool), include_dirs (directories) and data_files (files), the paths relative to
+    """The optional build keys (MultiCore T329 D4; sv later): vhdl2008 and sv (bool), include_dirs (directories) and data_files (files), the paths relative to
     cores/<id>/. A wrong value stops with the file and the key. tools/build_core.sh stages only what is outside app/, sim/ and override/; logo/ is staged but moves no key.
     include_dirs = ['.'] is the core folder itself and is accepted."""
     if "vhdl2008" in c and not isinstance(c["vhdl2008"], bool):
         raise SystemExit("%s: vhdl2008 %r is not true or false" % (where, c["vhdl2008"]))
+    if "sv" in c and not isinstance(c["sv"], bool):
+        raise SystemExit("%s: sv %r is not true or false" % (where, c["sv"]))
     base = os.path.realpath(os.path.join(ROOT, "cores", cid))
     for key, kind in (("include_dirs", "directory"), ("data_files", "file")):
         if key not in c:
@@ -305,7 +370,17 @@ def main(argv):
         for e in errs:
             print("trx64.toml: " + e)
         return 1 if errs else 0
+    if argv[0] == "part-of" and len(argv) == 2:
+        print(part_of_bit(open(argv[1], "rb").read()) or "")
+        return 0
+    if argv[0] == "same-app" and len(argv) == 3:
+        why = same_app(argv[1], argv[2])
+        print("\n".join("same-app: " + w for w in why) or "same-app: the two parts' .cor files hold the same core and app")
+        return 1 if why else 0
     cfg, _ = load(strict=True)
+    if argv[0] == "targets" and len(argv) <= 2:
+        print("\n".join(t for c in (argv[1:] or cfg["fork"]["cores"]) for t in targets(c)))
+        return 0
     if argv[0] == "json":
         print(json.dumps(cfg, indent=2, sort_keys=True))
         return 0

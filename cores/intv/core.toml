@@ -3,7 +3,8 @@
 id           = "intv"
 name         = "Mattel Intellivision"                 # the .cor manifest's name; app/desc.toml [core] name is the same text
 short        = "INTV"
-version      = "0.3.10"
+version      = "0.4.0"
+parts        = ["t50", "t100"]           # one release, two files: intv.cor (XC7A50T) and intv_100T.cor (XC7A100T, tools/build_part.py)
 experimental = true                      # community port of Miasmark/openFPGA-Intellivision (MIT), not yet board-tested
 # the host files the gateware reads are the rows of stage.toml, not a key of this file.
 # the host's build switches (MultiCore's mono_env): TRX_FEATURES = the host blocks besides the core (uci, jtag, streams), TRX_DEFS = Verilog

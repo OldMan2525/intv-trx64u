@@ -1,7 +1,7 @@
 # Intellivision
 
 A core for TRX64U MultiCore on the C64 Ultimate and the Ultimate 64 Elite II. Each [release](../../releases/latest) has `intv.cor` for the XC7A50T and `intv_100T.cor` for the XC7A100T;
-the second one has not been tested on hardware yet. The core is `cores/intv/`; its ID register
+both run on real hardware. The core is `cores/intv/`; its ID register
 reads `INTV`.
 
 <!-- Say here what the machine is, what works, and what does not work yet. -->
